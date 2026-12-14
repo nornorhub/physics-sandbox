@@ -1,0 +1,22 @@
+{
+  "name": "physics-sandbox",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Browser-based 3D physics sandbox with a hand-written physics engine and Three.js rendering",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nornorhub/physics-sandbox.git"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}

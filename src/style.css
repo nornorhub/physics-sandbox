@@ -1,0 +1,18 @@
+/* The sandbox is a full-screen app: no page scrolling, no margins. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1b1d22;
+  color: #e8e8e8;
+  font-family: system-ui, sans-serif;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  /* Stop the browser from scrolling or zooming the page on touch;
+     touch gestures are handled by the sandbox itself (design §8). */
+  touch-action: none;
+}

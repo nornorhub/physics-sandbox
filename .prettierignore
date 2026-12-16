@@ -1,0 +1,7 @@
+# Generated files
+dist/
+coverage/
+package-lock.json
+
+# Documents are formatted by hand
+*.md

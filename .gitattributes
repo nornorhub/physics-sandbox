@@ -1,0 +1,3 @@
+# Use LF line endings everywhere, including on Windows, so every computer
+# and the CI server see identical files. Prettier is set to LF as well.
+* text=auto eol=lf

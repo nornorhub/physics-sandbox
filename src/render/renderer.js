@@ -1,0 +1,119 @@
+import * as THREE from 'three';
+
+const SKY_COLOR = 0xc9dff0;
+const FLOOR_COLOR = '#e9e6df';
+const FLOOR_LINE_COLOR = '#c4c0b6';
+
+/** Width of the visible floor in metres. Fog hides its edges, so it looks endless. */
+const FLOOR_SIZE = 200;
+
+/** Shadows are drawn up to this many metres from the centre of the scene. */
+const SHADOW_RANGE = 15;
+
+/**
+ * Draws the 3D world with Three.js: scene, camera, lights and floor (design §7).
+ */
+export class Renderer {
+  /** @param {HTMLElement} container The element to fill with the 3D view. */
+  constructor(container) {
+    this.container = container;
+
+    this.webgl = new THREE.WebGLRenderer({ antialias: true });
+    this.webgl.shadowMap.enabled = true;
+    container.append(this.webgl.domElement);
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(SKY_COLOR);
+    this.scene.fog = new THREE.Fog(SKY_COLOR, 25, 80);
+
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+    this.camera.position.set(6, 5, 9);
+    this.camera.lookAt(0, 0.5, 0);
+
+    this.#addLights();
+    this.#addFloor();
+
+    // Watching the container also covers phone rotation and split-screen.
+    // It runs once straight away, which sets the first size.
+    new ResizeObserver(() => this.#resize()).observe(container);
+  }
+
+  /** Draws one frame. */
+  render() {
+    this.webgl.render(this.scene, this.camera);
+  }
+
+  #resize() {
+    const { clientWidth: width, clientHeight: height } = this.container;
+    if (width === 0 || height === 0) return;
+
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+
+    // Many phones have 3 or more screen pixels per CSS pixel. Drawing them all is slow
+    // and barely visible, so stop at 2 (NFR-2).
+    this.webgl.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.webgl.setSize(width, height);
+
+    // Changing the size clears the picture. Redraw now to avoid a flash.
+    this.render();
+  }
+
+  #addLights() {
+    // Soft light from the sky and floor, so shaded sides aren't black.
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b0a0, 1.6));
+
+    // The sun: the only light that casts shadows.
+    const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
+    sun.position.set(-10, 14, 4);
+    sun.castShadow = true;
+
+    // Phones and tablets get a smaller shadow image to save work (NFR-2).
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+    sun.shadow.mapSize.setScalar(isTouchDevice ? 1024 : 2048);
+
+    const area = sun.shadow.camera;
+    area.left = area.bottom = -SHADOW_RANGE;
+    area.right = area.top = SHADOW_RANGE;
+    area.near = 1;
+    area.far = 50;
+
+    // Without this, surfaces can show dark stripes from casting shadows on themselves.
+    sun.shadow.normalBias = 0.03;
+
+    this.scene.add(sun);
+  }
+
+  #addFloor() {
+    const texture = createGridTexture();
+    texture.repeat.setScalar(FLOOR_SIZE); // one grid square per metre
+    texture.anisotropy = this.webgl.capabilities.getMaxAnisotropy(); // sharper in the distance
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(FLOOR_SIZE, FLOOR_SIZE),
+      new THREE.MeshStandardMaterial({ map: texture, roughness: 0.95 }),
+    );
+    floor.rotation.x = -Math.PI / 2; // planes start upright, so lay it flat
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+  }
+}
+
+/** Draws one grid square, which repeats across the floor. */
+function createGridTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+
+  const context = canvas.getContext('2d');
+  context.fillStyle = FLOOR_COLOR;
+  context.fillRect(0, 0, size, size);
+  context.strokeStyle = FLOOR_LINE_COLOR;
+  context.lineWidth = 4;
+  context.strokeRect(0, 0, size, size);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}

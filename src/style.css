@@ -4,8 +4,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #1b1d22;
-  color: #e8e8e8;
+  background: #c9dff0; /* same as the sky, so the page does not flash while loading */
   font-family: system-ui, sans-serif;
 }
 

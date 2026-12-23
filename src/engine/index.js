@@ -6,3 +6,4 @@
 // Exports are added from milestone M1 onwards (Vec3, RigidBody, World, ...).
 
 export {};
+import 'three';

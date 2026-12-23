@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const SKY_COLOR = 0xc9dff0;
 const FLOOR_COLOR = '#e9e6df';
@@ -28,7 +29,9 @@ export class Renderer {
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
     this.camera.position.set(6, 5, 9);
-    this.camera.lookAt(0, 0.5, 0);
+
+    /** Moves the camera. Set `controls.enabled = false` to pause it, e.g. while grabbing. */
+    this.controls = this.#createControls();
 
     this.#addLights();
     this.#addFloor();
@@ -40,6 +43,7 @@ export class Renderer {
 
   /** Draws one frame. */
   render() {
+    this.controls.update(); // keeps the camera gliding briefly after a drag
     this.webgl.render(this.scene, this.camera);
   }
 
@@ -57,6 +61,30 @@ export class Renderer {
 
     // Changing the size clears the picture. Redraw now to avoid a flash.
     this.render();
+  }
+
+  /**
+   * Mouse: left-drag orbits, right-drag pans, wheel zooms.
+   * Touch: one finger orbits, two fingers pan and pinch to zoom.
+   * These are the OrbitControls defaults, and they match design §8.
+   */
+  #createControls() {
+    const controls = new OrbitControls(this.camera, this.webgl.domElement);
+    controls.target.set(0, 0.5, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.1; // glide for under a second; lower is longer
+
+    // Pan along the floor instead of up and down the screen.
+    controls.screenSpacePanning = false;
+
+    // Keep the camera above the floor, and near the play area.
+    controls.maxPolarAngle = Math.PI * 0.49; // 0.5 would be level with the horizon
+    controls.minDistance = 2;
+    controls.maxDistance = 40;
+    controls.cursor.copy(controls.target); // the point that maxTargetRadius is measured from
+    controls.maxTargetRadius = SHADOW_RANGE;
+
+    return controls;
   }
 
   #addLights() {

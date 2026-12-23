@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 
+# Merges into main run one at a time, so an older version can't be published over a newer
+# one. Each pull request has its own group, so they don't wait for each other.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'pages' || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   check:
     name: Lint, test and build
@@ -49,10 +55,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    # Publish one version at a time, and let a publish that has started finish.
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5

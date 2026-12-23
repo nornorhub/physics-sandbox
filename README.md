@@ -19,7 +19,7 @@ This project follows the software development lifecycle, one phase at a time:
 
 ## Development
 
-You need [Node.js](https://nodejs.org/) 24 or newer. Then, in the project folder:
+You need [Node.js](https://nodejs.org/) 24, or 26 and newer. Then, in the project folder:
 
 ```
 npm install

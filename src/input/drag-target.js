@@ -1,4 +1,10 @@
 /**
+ * Seen from just above the floor, one pixel can span many metres of it. So for every metre that
+ * the pointer goes too low, the object comes at most this many metres closer.
+ */
+const MAX_SLIDE = 4;
+
+/**
  * Works out where a held object should go (design §8).
  *
  * It normally follows the pointer across a plane that faces the camera, so it stays at the same
@@ -15,13 +21,16 @@ export function findDragTarget(ray, dragPlane, lowest, out) {
   if (!ray.intersectPlane(dragPlane, out)) return false;
   if (out.y >= lowest) return true;
 
+  const tooLow = lowest - out.y;
+  out.y = lowest;
+
+  // On its way to the plane, the ray passes the lowest allowed height. Slide to that spot.
+  // If the camera itself is lower than that, there's no such spot, so stay at this distance.
   if (ray.origin.y > lowest) {
-    // On its way to the plane, the ray passes the lowest allowed height. Stop there.
-    const distance = (lowest - ray.origin.y) / ray.direction.y;
-    ray.at(distance, out);
-  } else {
-    // The camera itself is lower than that, so the ray never passes it in front of us.
-    out.y = lowest;
+    const { x, y, z } = ray.direction;
+    const slide = Math.min(tooLow / -y, (MAX_SLIDE * tooLow) / Math.hypot(x, z));
+    out.x -= x * slide;
+    out.z -= z * slide;
   }
   return true;
 }

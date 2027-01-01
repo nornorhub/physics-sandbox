@@ -38,6 +38,7 @@ export function collideBoxBox(contact) {
     bodyB.rotation.getColumn(i, axesB[i]);
   }
 
+  best.kind = FACE_A;
   best.separation = -Infinity;
   for (let i = 0; i < 3; i++) {
     if (!testAxis(axis.copy(axesA[i]), FACE_A, i, 0, bodyA, bodyB)) return;
@@ -70,7 +71,9 @@ function testAxis(direction, kind, i, j, bodyA, bodyB) {
     reach(bodyB.shape.halfExtents, axesB, direction);
   if (separation > CONTACT_MARGIN) return false;
 
-  if (separation > best.separation + AXIS_PREFERENCE) {
+  // Between two pairs of edges, only the very best is right. The others don't really cross.
+  const bothEdges = kind === EDGES && best.kind === EDGES;
+  if (separation > best.separation + (bothEdges ? 0 : AXIS_PREFERENCE)) {
     best.kind = kind;
     best.i = i;
     best.j = j;

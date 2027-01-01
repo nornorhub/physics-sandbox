@@ -7,3 +7,7 @@ export { Vec3 } from './math/vec3.js';
 export { Quat } from './math/quat.js';
 export { Mat3 } from './math/mat3.js';
 export { AABB } from './math/aabb.js';
+export { Sphere } from './shapes/sphere.js';
+export { Plane } from './shapes/plane.js';
+export { RigidBody } from './body.js';
+export { World } from './world.js';

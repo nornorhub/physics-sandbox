@@ -11,6 +11,11 @@ const FLOOR_SIZE = 200;
 /** Shadows are drawn up to this many metres from the centre of the scene. */
 const SHADOW_RANGE = 15;
 
+/** How quickly the camera stops gliding after a drag. Lower glides for longer. */
+const GLIDE_SLOWDOWN = 6.3;
+
+const nextRotation = new THREE.Quaternion();
+
 /**
  * Draws the 3D world with Three.js: scene, camera, lights and floor (design §7).
  */
@@ -41,10 +46,30 @@ export class Renderer {
     new ResizeObserver(() => this.#resize()).observe(container);
   }
 
-  /** Draws one frame. */
-  render() {
-    this.controls.update(); // keeps the camera gliding briefly after a drag
+  /**
+   * Draws one frame.
+   * @param {number} frameTime Seconds since the last frame.
+   */
+  render(frameTime) {
+    // The camera glides briefly after a drag. Working out the slowdown from the frame time
+    // makes the glide last equally long on fast and slow screens.
+    this.controls.dampingFactor = 1 - Math.exp(-GLIDE_SLOWDOWN * frameTime);
+    this.controls.update();
     this.webgl.render(this.scene, this.camera);
+  }
+
+  /**
+   * Moves every mesh to where its body is.
+   * @param {Iterable<{ body: object, mesh: THREE.Object3D }>} entities
+   * @param {number} alpha From 0 (the previous physics step) to 1 (the latest one). Blending
+   *   between them keeps motion smooth when the screen and the physics run at different speeds.
+   */
+  sync(entities, alpha) {
+    for (const { body, mesh } of entities) {
+      mesh.position.lerpVectors(body.prevPosition, body.position, alpha);
+      const { x, y, z, w } = body.orientation;
+      mesh.quaternion.copy(body.prevOrientation).slerp(nextRotation.set(x, y, z, w), alpha);
+    }
   }
 
   #resize() {
@@ -60,7 +85,7 @@ export class Renderer {
     this.webgl.setSize(width, height);
 
     // Changing the size clears the picture. Redraw now to avoid a flash.
-    this.render();
+    this.render(0);
   }
 
   /**
@@ -71,8 +96,7 @@ export class Renderer {
   #createControls() {
     const controls = new OrbitControls(this.camera, this.webgl.domElement);
     controls.target.set(0, 0.5, 0);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.1; // glide for under a second; lower is longer
+    controls.enableDamping = true; // render() sets how quickly the glide slows down
 
     // Pan along the floor instead of up and down the screen.
     controls.screenSpacePanning = false;

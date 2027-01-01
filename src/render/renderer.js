@@ -14,6 +14,9 @@ const SHADOW_RANGE = 15;
 /** How quickly the camera stops gliding after a drag. Lower glides for longer. */
 const GLIDE_SLOWDOWN = 6.3;
 
+/** Where scenes are seen from at first: from the front right, and a little above. */
+const VIEW_DIRECTION = new THREE.Vector3(6, 4.5, 9).normalize();
+
 const nextRotation = new THREE.Quaternion();
 
 /**
@@ -33,7 +36,7 @@ export class Renderer {
     this.scene.fog = new THREE.Fog(SKY_COLOR, 25, 80);
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-    this.camera.position.set(6, 5, 9);
+    this.camera.position.copy(VIEW_DIRECTION).multiplyScalar(12);
 
     /** Moves the camera. Set `controls.enabled = false` to pause it, e.g. while grabbing. */
     this.controls = this.#createControls();
@@ -42,8 +45,9 @@ export class Renderer {
     this.#addFloor();
 
     // Watching the container also covers phone rotation and split-screen.
-    // It runs once straight away, which sets the first size.
     new ResizeObserver(() => this.#resize()).observe(container);
+    this.#watchPixelRatio();
+    this.#resize(); // showArea() needs to know the size before that first run
   }
 
   /**
@@ -92,6 +96,40 @@ export class Renderer {
     this.controls.enableDamping = true;
     this.camera.position.copy(position);
     this.controls.target.copy(target);
+    this.controls.update();
+  }
+
+  /**
+   * The pixel ratio can change without the page changing size, for example when the window
+   * moves to another monitor. There's no event for that, but we can ask to be told when it's
+   * no longer what it is now.
+   */
+  #watchPixelRatio() {
+    const query = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    const onChange = () => {
+      this.#resize();
+      this.#watchPixelRatio();
+    };
+    query.addEventListener('change', onChange, { once: true });
+  }
+
+  /**
+   * Moves the camera so that a scene in the middle of the floor is in view, on wide and tall
+   * screens.
+   * @param {number} height How tall the scene is, in metres.
+   * @param {number} radius How far it reaches from its middle.
+   */
+  showArea(height, radius) {
+    this.#stopGlide();
+    const halfHeight = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    const halfWidth = Math.atan(Math.tan(halfHeight) * this.camera.aspect);
+    const distance = radius / Math.sin(Math.min(halfHeight, halfWidth));
+
+    this.controls.target.set(0, height * 0.4, 0); // a bit low, as the toolbar hides the bottom
+    this.camera.position
+      .copy(VIEW_DIRECTION)
+      .multiplyScalar(Math.min(distance, this.controls.maxDistance))
+      .add(this.controls.target);
     this.controls.update();
   }
 

@@ -60,6 +60,7 @@ export class GrabTool {
 
     const entity = this.#entities.findByMesh(hit.object);
     const { body, mesh } = entity;
+    if (body.isStatic) return false; // walls can't be moved
     this.#held = entity;
 
     // What you see is slightly behind the physics, so move the point along with the body.

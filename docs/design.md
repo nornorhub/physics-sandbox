@@ -326,8 +326,8 @@ Only the first finger can grab. While it holds an object, the camera stays still
 
 ## 9. UI
 
-- **Toolbar** (plain HTML and CSS, large touch-friendly buttons): Sphere, Box, Delete, Clear, Pause/Play, Step, Reset, Presets.
-- **Settings panel** (`lil-gui`, collapsed by default on mobile): gravity, bounciness, friction, time scale, solver iterations, debug toggles.
+- **Toolbar** (plain HTML and CSS, large touch-friendly buttons): Sphere, Box, Delete, Clear, Pause/Play, Step, Reset, Scenes.
+- **Settings panel** (`lil-gui`, collapsed by default on mobile): gravity, bounciness, friction, speed, solver rounds ("stack firmness") and the debug view.
 - **Stats:** FPS and body count in a corner (FR-21).
 
 ---

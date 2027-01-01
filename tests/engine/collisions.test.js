@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { Vec3, World } from '../../src/engine/index.js';
+import { Sphere, Vec3, World } from '../../src/engine/index.js';
 import { expectVec } from './helpers.js';
 import { addBall, DT, energy, run, worldWithFloor } from './scene.js';
 
@@ -87,6 +87,14 @@ describe('friction', () => {
     run(world, 0.5);
     expect(ball.linearVelocity.x).toBeCloseTo(5, 6);
   });
+});
+
+test('a small ball rolls off a much larger one', () => {
+  const world = new World();
+  addBall(world, [0, 0, 0], { shape: new Sphere(5), mass: 0 });
+  const ball = addBall(world, [1.8, 4.9, 0], { shape: new Sphere(0.2) });
+  run(world, 5);
+  expect(ball.position.y).toBeLessThan(0);
 });
 
 describe('energy and stability', () => {

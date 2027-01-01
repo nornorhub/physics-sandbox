@@ -1,5 +1,6 @@
-import { Plane, RigidBody, Sphere, Vec3, World } from '../engine/index.js';
+import { Box, Plane, Quat, RigidBody, Sphere, Vec3, World } from '../engine/index.js';
 import { GrabTool } from '../input/grab-tool.js';
+import { DebugDraw } from '../render/debug-draw.js';
 import { setOutlined } from '../render/mesh-factory.js';
 import { Renderer } from '../render/renderer.js';
 import { Stats } from '../ui/stats.js';
@@ -26,6 +27,7 @@ export class App {
 
     this.renderer = new Renderer(container);
     this.entities = new Entities(this.world, this.renderer.scene);
+    this.debugDraw = new DebugDraw(this.renderer.scene);
     this.stats = new Stats(container);
 
     this.loop = new Loop({
@@ -35,6 +37,7 @@ export class App {
       },
       render: (alpha, frameTime) => {
         this.renderer.sync(this.entities, alpha);
+        this.debugDraw.update(this.world);
         this.renderer.render(frameTime);
         this.stats.update(frameTime, this.entities.count);
       },
@@ -48,12 +51,14 @@ export class App {
     });
 
     this.toolbar = new Toolbar(container, {
-      onSphere: () => this.spawnSphere(),
+      onSphere: () => this.spawn(new Sphere(0.5)),
+      onBox: () => this.spawn(new Box(new Vec3(0.5, 0.5, 0.5))),
       onDelete: () => this.deleteSelected(),
       onClear: () => this.clear(),
       onPause: () => this.togglePause(),
       onStep: () => this.loop.stepOnce(),
       onReset: () => this.reset(),
+      onDebug: () => this.toggleDebug(),
     });
 
     window.addEventListener('keydown', (event) => {
@@ -65,11 +70,14 @@ export class App {
     this.loop.start();
   }
 
-  /** Drops a ball from a slightly random spot above the middle of the floor. */
-  spawnSphere() {
+  /** Drops an object, slightly turned, from a random spot above the middle of the floor. */
+  spawn(shape) {
     const position = new Vec3(randomBetween(-1.5, 1.5), 4, randomBetween(-1.5, 1.5));
     const color = COLORS[Math.floor(Math.random() * COLORS.length)];
-    this.entities.spawn({ shape: new Sphere(0.5), position, restitution: 0.6 }, color);
+    const axis = new Vec3(Math.random() - 0.5, 1, Math.random() - 0.5).normalize();
+    const orientation = new Quat().setFromAxisAngle(axis, randomBetween(0, 2 * Math.PI));
+    const restitution = shape.type === 'box' ? 0.2 : 0.6;
+    this.entities.spawn({ shape, position, orientation, restitution }, color);
   }
 
   /** @param {object | null} entity */
@@ -98,6 +106,11 @@ export class App {
   togglePause() {
     this.loop.paused = !this.loop.paused;
     this.toolbar.setPaused(this.loop.paused);
+  }
+
+  toggleDebug() {
+    this.debugDraw.visible = !this.debugDraw.visible;
+    this.toolbar.setDebug(this.debugDraw.visible);
   }
 
   /** Goes back to the starting scene: an empty floor, with time running. */

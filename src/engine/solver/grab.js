@@ -11,7 +11,7 @@ export const MAX_FOLLOW_SPEED = 14;
 const MAX_PULL = 300;
 
 /** How quickly a held object stops spinning and swinging. Higher is quicker. */
-const SPIN_DAMPING = 6;
+const SPIN_DAMPING = 20;
 
 /** The anchor is pulled at its centre. It's static, so that makes no difference. */
 const ZERO = new Vec3();

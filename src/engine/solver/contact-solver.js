@@ -3,6 +3,12 @@ import { Vec3 } from '../math/vec3.js';
 /** Slower hits than this don't bounce. Otherwise resting objects would never settle. In m/s. */
 const BOUNCE_THRESHOLD = 0.5;
 
+/**
+ * When bodies already move apart faster than this, in m/s, last step's push isn't repeated.
+ * Repeating the big push of an impact, right after the bounce, would add energy.
+ */
+const SEPARATING_SPEED = 0.5;
+
 /** Overlap that is left alone, in metres, so that resting objects stay in contact. */
 const SLOP = 0.005;
 
@@ -45,7 +51,12 @@ export function solveContacts(contacts, dt, iterations, grab) {
 
   for (let i = 0; i < iterations; i++) {
     grab?.solve(); // before the contacts, so that walls and floors win from the pull
-    for (const contact of contacts) solve(contact);
+    // Going back and forth lets pushes travel through a stack quickly in both directions.
+    if (i % 2 === 0) {
+      for (let j = 0; j < contacts.length; j++) solve(contacts[j]);
+    } else {
+      for (let j = contacts.length - 1; j >= 0; j--) solve(contacts[j]);
+    }
   }
   for (let i = 0; i < iterations; i++) {
     for (const contact of contacts) correctOverlap(contact, dt);
@@ -67,6 +78,11 @@ function prepare(contact) {
     point.tangents[1].prepare(bodyA, bodyB, offsetA, offsetB);
     point.correctionImpulse = 0;
     point.arrivalSpeed = -point.normal.speed(bodyA, bodyB);
+    if (point.arrivalSpeed < -SEPARATING_SPEED) {
+      point.normal.impulse = 0;
+      point.tangents[0].impulse = 0;
+      point.tangents[1].impulse = 0;
+    }
   }
 }
 
@@ -114,15 +130,23 @@ function solve(contact) {
   for (let i = 0; i < pointCount; i++) {
     const { normal, tangents } = points[i];
     solveFriction(tangents, friction * normal.impulse, bodyA, bodyB);
-
-    // The total may shrink, but never below zero: contacts push, they don't pull.
-    const before = normal.impulse;
-    const change = normal.mass * (points[i].targetSpeed - normal.speed(bodyA, bodyB));
-    normal.impulse = Math.max(before + change, 0);
-    normal.push(bodyA, bodyB, normal.impulse - before);
   }
 
+  // The points of one contact affect each other a lot. Solving them in order always favours
+  // the last one, which makes towers sway. Going there and back evens that out.
+  for (let i = 0; i < pointCount; i++) solveNormal(points[i], bodyA, bodyB);
+  for (let i = pointCount - 2; i >= 0; i--) solveNormal(points[i], bodyA, bodyB);
+
   solveRolling(contact);
+}
+
+/** Stops the bodies from moving into each other at one point, or makes them bounce. */
+function solveNormal({ normal, targetSpeed }, bodyA, bodyB) {
+  // The total may shrink, but never below zero: contacts push, they don't pull.
+  const before = normal.impulse;
+  const change = normal.mass * (targetSpeed - normal.speed(bodyA, bodyB));
+  normal.impulse = Math.max(before + change, 0);
+  normal.push(bodyA, bodyB, normal.impulse - before);
 }
 
 /** Resists sliding, up to a limit that grows with how hard the surfaces press together. */
@@ -146,7 +170,10 @@ function solveFriction([t1, t2], limit, bodyA, bodyB) {
  * because they and the ground give way a little.
  */
 function solveRolling({ bodyA, bodyB, points, pointCount, rollingImpulse }) {
-  const resistance = Math.max(bodyA.shape.rollingResistance, bodyB.shape.rollingResistance);
+  const a = bodyA.shape.rollingResistance;
+  const b = bodyB.shape.rollingResistance;
+  // Use the smaller ball's value. Otherwise small balls would stick to big ones.
+  const resistance = a && b ? Math.min(a, b) : a || b;
   if (resistance === 0) return;
 
   let pressure = 0;

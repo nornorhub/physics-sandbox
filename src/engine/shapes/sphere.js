@@ -4,6 +4,8 @@ export class Sphere {
   constructor(radius) {
     this.type = 'sphere';
     this.radius = radius;
+    /** How strongly rolling is slowed. Larger values stop balls sooner. In metres. */
+    this.rollingResistance = 0.05 * radius;
   }
 
   /**

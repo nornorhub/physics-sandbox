@@ -1,3 +1,5 @@
+import { CONTACT_MARGIN } from '../contact.js';
+
 /**
  * Plane (A) against sphere (B).
  * @param {import('../contact.js').Contact} contact
@@ -9,7 +11,7 @@ export function collidePlaneSphere(contact) {
 
   const distance = plane.distanceTo(center);
   const penetration = sphere.radius - distance;
-  if (penetration <= 0) return;
+  if (penetration < -CONTACT_MARGIN) return;
 
   contact.normal.copy(plane.normal);
   contact

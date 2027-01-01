@@ -184,19 +184,19 @@ Each call to `world.step(dt)` does this, in order:
 
 ```mermaid
 flowchart LR
-    A[Apply forces<br/>gravity] --> B[Integrate<br/>velocities]
-    B --> C[Broadphase<br/>candidate pairs]
-    C --> D[Narrowphase<br/>contacts]
+    A[Broadphase<br/>candidate pairs] --> B[Narrowphase<br/>contacts]
+    B --> C[Apply forces<br/>gravity]
+    C --> D[Integrate<br/>velocities]
     D --> E[Solve<br/>contacts]
     E --> F[Integrate<br/>positions]
     F --> G[Update<br/>sleeping]
     G --> H[Emit collision<br/>events]
 ```
 
-1. **Apply forces:** add gravity (and any drag or grab spring force) to each awake, dynamic body.
-2. **Integrate velocities:** `v += (F · invMass) · dt` and `ω += invInertiaWorld · τ · dt`.
-3. **Broadphase:** cheaply find pairs whose bounding boxes overlap.
-4. **Narrowphase:** for each candidate pair, run the exact shape-vs-shape test and produce contact points.
+1. **Broadphase:** cheaply find pairs whose bounding boxes overlap.
+2. **Narrowphase:** for each candidate pair, run the exact shape-vs-shape test and produce contact points. Their arrival speeds are noted now, before gravity is added. Otherwise a fully bouncy ball would jump a little higher every time.
+3. **Apply forces:** add gravity (and any drag or grab spring force) to each awake, dynamic body.
+4. **Integrate velocities:** `v += (F · invMass) · dt` and `ω += invInertiaWorld · τ · dt`.
 5. **Solve contacts:** adjust velocities so bodies stop moving into each other, then apply bounce and friction (§5.4).
 6. **Integrate positions:** `x += v · dt` and update the orientation from `ω`.
 7. **Sleeping:** put bodies that have been still for a while to sleep (§5.5).
@@ -230,12 +230,14 @@ For each contact point, repeated N times (default 10 on desktop, 6 on mobile):
 1. Compute the relative velocity at the contact point.
 2. Compute the impulse that would make the normal velocity zero (or bounce back, for restitution).
 3. **Clamp the *accumulated* impulse** so it never pulls bodies together. Clamping the total, not each individual impulse, is what makes it converge.
-4. **Friction:** apply impulses along two tangent directions, clamped to `friction × normalImpulse` (Coulomb's law, simplified to a box instead of a cone).
+4. **Friction:** apply impulses along two tangent directions, clamped to `friction × normalImpulse` (Coulomb's law). The two are limited together, so grip is the same in every direction.
 
 Supporting techniques:
 - **Warm starting:** start each frame from last frame's impulses (matched using `featureId`). Without it, stacks jitter and sink.
-- **Position correction (Baumgarte):** a small extra push to undo overlap, with a "slop" of about 1 cm tolerated so resting bodies don't jitter.
-- **Restitution threshold:** only bounce when bodies hit each other faster than about 1 m/s. Otherwise resting objects buzz constantly.
+- **Position correction (split impulses):** a small extra push to undo overlap, with a "slop" of 5 mm tolerated so resting bodies don't jitter. The push uses a separate speed that only lasts for one step. The original plan (Baumgarte) adds it to the real speed, which makes overlapping objects pop apart.
+- **Restitution threshold:** only bounce when bodies hit each other faster than about 0.5 m/s. Otherwise resting objects buzz constantly.
+- **Contact margin:** surfaces less than 2 cm apart already count as a contact, but may still close the gap. Objects then land gently instead of first sinking in.
+- **Rolling resistance:** a small twist that slows rolling. A perfectly hard, round ball would otherwise roll forever.
 
 ### 5.5 Sleeping
 A body whose linear and angular speeds stay below a threshold for 0.5 s is put to sleep: it skips integration and solving. A sleeping body wakes when an awake body touches it, the user grabs it, or a setting changes. This saves a lot of work when most objects are resting (NFR-1, NFR-2) and removes the last bit of jitter in stacks.

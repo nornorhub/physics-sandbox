@@ -12,6 +12,7 @@ export class Plane {
     this.type = 'plane';
     this.normal = normal.clone();
     this.offset = offset;
+    this.rollingResistance = 0;
   }
 
   /** @param {import('../math/vec3.js').Vec3} point */

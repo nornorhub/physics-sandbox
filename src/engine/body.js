@@ -1,3 +1,4 @@
+import { CONTACT_MARGIN } from './collision/contact.js';
 import { AABB } from './math/aabb.js';
 import { Mat3 } from './math/mat3.js';
 import { Quat } from './math/quat.js';
@@ -18,8 +19,9 @@ export class RigidBody {
    * @param {Quat} [options.orientation]
    * @param {number} [options.restitution] Bounciness, from 0 (no bounce) to 1 (loses no speed).
    *   When two bodies hit each other, the bouncier one decides.
+   * @param {number} [options.friction] Grip, from 0 (ice) to about 1 (rubber).
    */
-  constructor({ shape, mass = 1, position, orientation, restitution = 0.5 }) {
+  constructor({ shape, mass = 1, position, orientation, restitution = 0.5, friction = 0.5 }) {
     if (!(mass >= 0 && mass < Infinity)) throw new Error(`Invalid mass: ${mass}`);
     if (shape.type === 'plane' && mass !== 0) throw new Error('A plane must be static (mass 0)');
 
@@ -47,6 +49,11 @@ export class RigidBody {
     }
 
     this.restitution = restitution;
+    this.friction = friction;
+
+    // Short-lived speeds that move overlapping bodies apart. Used by the solver.
+    this.correctionVelocity = new Vec3();
+    this.correctionSpin = new Vec3();
 
     // Worked out from the position and orientation by updateDerived().
     this.rotation = new Mat3();
@@ -69,6 +76,7 @@ export class RigidBody {
     this.rotation.setFromQuat(this.orientation);
     this.invInertiaWorld.setRotatedDiagonal(this.rotation, this.invInertiaLocal);
     this.shape.computeAABB(this.position, this.rotation, this.aabb);
+    this.aabb.expand(CONTACT_MARGIN / 2);
   }
 
   /**

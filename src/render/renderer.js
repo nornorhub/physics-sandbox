@@ -72,6 +72,29 @@ export class Renderer {
     }
   }
 
+  /**
+   * Turns camera movement by the user on or off, for example while they hold an object.
+   * @param {boolean} enabled
+   */
+  setCameraControl(enabled) {
+    this.controls.enabled = enabled;
+    if (!enabled) this.#stopGlide();
+  }
+
+  /** Stops the camera at once. OrbitControls has no method for this. */
+  #stopGlide() {
+    const position = this.camera.position.clone();
+    const target = this.controls.target.clone();
+
+    // Without damping, one update uses up all remaining movement. Then put the camera back.
+    this.controls.enableDamping = false;
+    this.controls.update();
+    this.controls.enableDamping = true;
+    this.camera.position.copy(position);
+    this.controls.target.copy(target);
+    this.controls.update();
+  }
+
   #resize() {
     const { clientWidth: width, clientHeight: height } = this.container;
     if (width === 0 || height === 0) return;

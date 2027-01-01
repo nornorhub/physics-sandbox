@@ -24,6 +24,16 @@ describe('findDragTarget', () => {
     expect(target.z).toBeCloseTo(2);
   });
 
+  test.each([0.01, 0.05, 0.2])(
+    'small movements stay small with the camera %f m higher',
+    (above) => {
+      const target = drag(0.9 + above, -(above + 0.01) / 5, 0.9); // 1 cm too low
+      expect(target.y).toBeCloseTo(0.9);
+      expect(target.z).toBeGreaterThan(0);
+      expect(target.z).toBeLessThan(0.05);
+    },
+  );
+
   test('with the camera below the held spot, it stays at the same distance', () => {
     for (const slope of [-0.5, -0.01, 0.01]) {
       const target = drag(0.6, slope, 0.9);

@@ -45,7 +45,12 @@ export function solveContacts(contacts, dt, iterations, grab) {
 
   for (let i = 0; i < iterations; i++) {
     grab?.solve(); // before the contacts, so that walls and floors win from the pull
-    for (const contact of contacts) solve(contact);
+    // Going back and forth lets pushes travel through a stack quickly in both directions.
+    if (i % 2 === 0) {
+      for (let j = 0; j < contacts.length; j++) solve(contacts[j]);
+    } else {
+      for (let j = contacts.length - 1; j >= 0; j--) solve(contacts[j]);
+    }
   }
   for (let i = 0; i < iterations; i++) {
     for (const contact of contacts) correctOverlap(contact, dt);
@@ -114,15 +119,23 @@ function solve(contact) {
   for (let i = 0; i < pointCount; i++) {
     const { normal, tangents } = points[i];
     solveFriction(tangents, friction * normal.impulse, bodyA, bodyB);
-
-    // The total may shrink, but never below zero: contacts push, they don't pull.
-    const before = normal.impulse;
-    const change = normal.mass * (points[i].targetSpeed - normal.speed(bodyA, bodyB));
-    normal.impulse = Math.max(before + change, 0);
-    normal.push(bodyA, bodyB, normal.impulse - before);
   }
 
+  // The points of one contact affect each other a lot. Solving them in order always favours
+  // the last one, which makes towers sway. Going there and back evens that out.
+  for (let i = 0; i < pointCount; i++) solveNormal(points[i], bodyA, bodyB);
+  for (let i = pointCount - 2; i >= 0; i--) solveNormal(points[i], bodyA, bodyB);
+
   solveRolling(contact);
+}
+
+/** Stops the bodies from moving into each other at one point, or makes them bounce. */
+function solveNormal({ normal, targetSpeed }, bodyA, bodyB) {
+  // The total may shrink, but never below zero: contacts push, they don't pull.
+  const before = normal.impulse;
+  const change = normal.mass * (targetSpeed - normal.speed(bodyA, bodyB));
+  normal.impulse = Math.max(before + change, 0);
+  normal.push(bodyA, bodyB, normal.impulse - before);
 }
 
 /** Resists sliding, up to a limit that grows with how hard the surfaces press together. */

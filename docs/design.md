@@ -221,7 +221,7 @@ A dispatch table picks the right test for each pair of shape types:
 | **Box** | box-plane | sphere-box | **box-box** |
 
 - Sphere tests are short closed-form math.
-- **box-box** uses the **Separating Axis Theorem (SAT)**. It tests 15 axes: 3 face normals per box plus 9 edge-edge cross products. If any axis separates the boxes, they aren't touching. Otherwise the axis with the smallest overlap gives the contact normal. Contact points come from **clipping** the incident face against the reference face (Sutherland–Hodgman). This produces up to 4 points, which a box resting flat needs to stay stable.
+- **box-box** uses the **Separating Axis Theorem (SAT)**. It tests 15 axes: 3 face normals per box plus 9 edge-edge cross products. If any axis separates the boxes, they aren't touching. Otherwise the axis with the smallest overlap gives the contact normal. Contact points come from **clipping** the incident face against the reference face (Sutherland–Hodgman). This produces up to 8 points. A box resting flat has 4, which it needs to stay stable. Dropping the extra ones wasn't worth it: it costs more code, and points that come and go make stacks less steady.
 
 ### 5.4 Contact solver: sequential impulses
 This is the approach used by Box2D and most game engines (Erin Catto's design).
@@ -233,6 +233,7 @@ For each contact point, repeated N times (default 10 on desktop, 6 on mobile):
 4. **Friction:** apply impulses along two tangent directions, clamped to `friction × normalImpulse` (Coulomb's law). The two are limited together, so grip is the same in every direction.
 
 Supporting techniques:
+- **There and back:** rounds alternate between going up and down the list of contacts, and each contact solves its points forwards and then backwards. Solving in one fixed order makes towers sway.
 - **Warm starting:** start each frame from last frame's impulses (matched using `featureId`). Without it, stacks jitter and sink.
 - **Position correction (split impulses):** a small extra push to undo overlap, with a "slop" of 5 mm tolerated so resting bodies don't jitter. The push uses a separate speed that only lasts for one step. The original plan (Baumgarte) adds it to the real speed, which makes overlapping objects pop apart.
 - **Restitution threshold:** only bounce when bodies hit each other faster than about 0.5 m/s. Otherwise resting objects buzz constantly.

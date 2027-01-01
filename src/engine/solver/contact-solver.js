@@ -3,6 +3,12 @@ import { Vec3 } from '../math/vec3.js';
 /** Slower hits than this don't bounce. Otherwise resting objects would never settle. In m/s. */
 const BOUNCE_THRESHOLD = 0.5;
 
+/**
+ * When bodies already move apart faster than this, in m/s, last step's push isn't repeated.
+ * Repeating the big push of an impact, right after the bounce, would add energy.
+ */
+const SEPARATING_SPEED = 0.5;
+
 /** Overlap that is left alone, in metres, so that resting objects stay in contact. */
 const SLOP = 0.005;
 
@@ -72,6 +78,11 @@ function prepare(contact) {
     point.tangents[1].prepare(bodyA, bodyB, offsetA, offsetB);
     point.correctionImpulse = 0;
     point.arrivalSpeed = -point.normal.speed(bodyA, bodyB);
+    if (point.arrivalSpeed < -SEPARATING_SPEED) {
+      point.normal.impulse = 0;
+      point.tangents[0].impulse = 0;
+      point.tangents[1].impulse = 0;
+    }
   }
 }
 

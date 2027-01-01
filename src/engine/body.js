@@ -71,6 +71,9 @@ export class RigidBody {
     return this.invMass === 0;
   }
 
+  /** Makes sure the body takes part in the simulation. Does nothing until M6 adds sleeping. */
+  wake() {}
+
   /** Call after changing the position or orientation by hand. The world does it every step. */
   updateDerived() {
     this.rotation.setFromQuat(this.orientation);

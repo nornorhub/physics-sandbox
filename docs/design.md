@@ -303,11 +303,15 @@ All input uses **Pointer Events**, so mouse, touch and pen go through one code p
 | Orbit camera (FR-2) | Left-drag on empty space | One finger on empty space |
 | Pan | Right-drag | Two-finger drag |
 | Zoom | Scroll wheel | Pinch |
+| Select an object, to delete it | Click it, or press and drag it | Tap it, or press and drag it |
+| Deselect | Click empty space | Tap empty space |
+
+Only the first finger can grab. While it holds an object, the camera stays still and other fingers do nothing.
 
 **Grab tool:**
 1. On pointer down, raycast against the meshes with Three.js's `Raycaster` to find the body under the pointer.
 2. If it hits, **disable OrbitControls** and remember the grab point on the body.
-3. While dragging, move a target point on a camera-facing plane. A **damped spring force** pulls the grab point toward the target, so the object can still collide while held.
+3. While dragging, move a target point on a camera-facing plane, or along the floor where that plane would go below it. A limited **pull**, solved together with the contacts, moves the grab point toward the target, so the object can still collide while held.
 4. On release, remove the spring. The body keeps the velocity it had, which makes **throwing** happen naturally with no extra code.
 
 ---

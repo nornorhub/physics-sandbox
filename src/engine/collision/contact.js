@@ -1,28 +1,11 @@
 import { Vec3 } from '../math/vec3.js';
+import { Axis } from '../solver/axis.js';
 
 /**
  * Surfaces closer than this already count as a contact, in metres. The solver lets them
  * close the gap but no more, so objects land gently instead of first sinking in.
  */
 export const CONTACT_MARGIN = 0.02;
-
-/**
- * One direction in which the solver can push two bodies at a contact point.
- * The values are worked out once per step, to keep the solver's inner loop cheap.
- */
-class Axis {
-  direction = new Vec3();
-  /** How much a push in this direction turns each body: offset × direction. */
-  turnA = new Vec3();
-  turnB = new Vec3();
-  /** The same, with each body's inertia applied: the change in spin per unit of push. */
-  spinA = new Vec3();
-  spinB = new Vec3();
-  /** How heavy the two bodies feel in this direction at this point. */
-  mass = 0;
-  /** Total push so far this step, in kg·m/s. */
-  impulse = 0;
-}
 
 /** One spot where two bodies touch, or almost touch. */
 export class ContactPoint {

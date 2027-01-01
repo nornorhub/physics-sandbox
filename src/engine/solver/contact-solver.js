@@ -35,13 +35,16 @@ export function prepareContacts(contacts) {
  * @param {import('../collision/contact.js').Contact[]} contacts
  * @param {number} dt
  * @param {number} iterations More rounds make stacks firmer, but cost more time.
+ * @param {import('./grab.js').Grab | null} grab What the user is holding.
  */
-export function solveContacts(contacts, dt, iterations) {
+export function solveContacts(contacts, dt, iterations, grab) {
   // Every contact must see the speeds from before any pushes, so this needs its own loop.
   for (const contact of contacts) setTargets(contact, dt);
   for (const contact of contacts) warmStart(contact);
+  grab?.prepare(dt);
 
   for (let i = 0; i < iterations; i++) {
+    grab?.solve(); // before the contacts, so that walls and floors win from the pull
     for (const contact of contacts) solve(contact);
   }
   for (let i = 0; i < iterations; i++) {
@@ -59,11 +62,11 @@ function prepare(contact) {
 
     point.normal.direction.copy(normal);
     setTangents(normal, point.tangents[0].direction, point.tangents[1].direction);
-    prepareAxis(point.normal, bodyA, bodyB);
-    prepareAxis(point.tangents[0], bodyA, bodyB);
-    prepareAxis(point.tangents[1], bodyA, bodyB);
+    point.normal.prepare(bodyA, bodyB, offsetA, offsetB);
+    point.tangents[0].prepare(bodyA, bodyB, offsetA, offsetB);
+    point.tangents[1].prepare(bodyA, bodyB, offsetA, offsetB);
     point.correctionImpulse = 0;
-    point.arrivalSpeed = -speedAlong(point.normal, bodyA, bodyB);
+    point.arrivalSpeed = -point.normal.speed(bodyA, bodyB);
   }
 }
 
@@ -74,21 +77,11 @@ function setTargets({ bodyA, bodyB, points, pointCount }, dt) {
   for (let i = 0; i < pointCount; i++) {
     const point = points[i];
     const gap = Math.max(-point.penetration, 0);
-    const willTouch = -speedAlong(point.normal, bodyA, bodyB) * dt >= gap;
+    const willTouch = -point.normal.speed(bodyA, bodyB) * dt >= gap;
     const bounces = willTouch && point.arrivalSpeed > BOUNCE_THRESHOLD;
     // Across a gap, they may approach just fast enough to close it in this step.
     point.targetSpeed = bounces ? restitution * point.arrivalSpeed : -gap / dt;
   }
-}
-
-/** Fills in an axis whose direction is already set, using offsetA and offsetB. */
-function prepareAxis(axis, bodyA, bodyB) {
-  axis.turnA.crossVectors(offsetA, axis.direction);
-  axis.turnB.crossVectors(offsetB, axis.direction);
-  bodyA.invInertiaWorld.transform(axis.spinA.copy(axis.turnA));
-  bodyB.invInertiaWorld.transform(axis.spinB.copy(axis.turnB));
-  axis.mass =
-    1 / (bodyA.invMass + bodyB.invMass + axis.turnA.dot(axis.spinA) + axis.turnB.dot(axis.spinB));
 }
 
 /** Picks two directions along the surface. The same normal always gives the same two. */
@@ -99,24 +92,6 @@ function setTangents(normal, tangent1, tangent2) {
   tangent2.crossVectors(normal, tangent1);
 }
 
-/** How fast B moves away from A along an axis, at the contact point. */
-function speedAlong(axis, bodyA, bodyB) {
-  return (
-    axis.direction.dot(bodyB.linearVelocity) -
-    axis.direction.dot(bodyA.linearVelocity) +
-    axis.turnB.dot(bodyB.angularVelocity) -
-    axis.turnA.dot(bodyA.angularVelocity)
-  );
-}
-
-/** Pushes B along the axis, and A the opposite way. */
-function push(axis, bodyA, bodyB, impulse) {
-  bodyA.linearVelocity.addScaled(axis.direction, -impulse * bodyA.invMass);
-  bodyA.angularVelocity.addScaled(axis.spinA, -impulse);
-  bodyB.linearVelocity.addScaled(axis.direction, impulse * bodyB.invMass);
-  bodyB.angularVelocity.addScaled(axis.spinB, impulse);
-}
-
 function twist(bodyA, bodyB, impulse) {
   bodyA.angularVelocity.sub(bodyA.invInertiaWorld.transform(scratch.copy(impulse)));
   bodyB.angularVelocity.add(bodyB.invInertiaWorld.transform(scratch.copy(impulse)));
@@ -125,9 +100,9 @@ function twist(bodyA, bodyB, impulse) {
 function warmStart({ bodyA, bodyB, points, pointCount, rollingImpulse }) {
   for (let i = 0; i < pointCount; i++) {
     const { normal, tangents } = points[i];
-    push(normal, bodyA, bodyB, normal.impulse);
-    push(tangents[0], bodyA, bodyB, tangents[0].impulse);
-    push(tangents[1], bodyA, bodyB, tangents[1].impulse);
+    normal.push(bodyA, bodyB, normal.impulse);
+    tangents[0].push(bodyA, bodyB, tangents[0].impulse);
+    tangents[1].push(bodyA, bodyB, tangents[1].impulse);
   }
   twist(bodyA, bodyB, rollingImpulse);
 }
@@ -142,9 +117,9 @@ function solve(contact) {
 
     // The total may shrink, but never below zero: contacts push, they don't pull.
     const before = normal.impulse;
-    const change = normal.mass * (points[i].targetSpeed - speedAlong(normal, bodyA, bodyB));
+    const change = normal.mass * (points[i].targetSpeed - normal.speed(bodyA, bodyB));
     normal.impulse = Math.max(before + change, 0);
-    push(normal, bodyA, bodyB, normal.impulse - before);
+    normal.push(bodyA, bodyB, normal.impulse - before);
   }
 
   solveRolling(contact);
@@ -154,16 +129,16 @@ function solve(contact) {
 function solveFriction([t1, t2], limit, bodyA, bodyB) {
   const before1 = t1.impulse;
   const before2 = t2.impulse;
-  t1.impulse -= t1.mass * speedAlong(t1, bodyA, bodyB);
-  t2.impulse -= t2.mass * speedAlong(t2, bodyA, bodyB);
+  t1.impulse -= t1.mass * t1.speed(bodyA, bodyB);
+  t2.impulse -= t2.mass * t2.speed(bodyA, bodyB);
 
   const total = Math.hypot(t1.impulse, t2.impulse);
   if (total > limit) {
     t1.impulse *= limit / total;
     t2.impulse *= limit / total;
   }
-  push(t1, bodyA, bodyB, t1.impulse - before1);
-  push(t2, bodyA, bodyB, t2.impulse - before2);
+  t1.push(bodyA, bodyB, t1.impulse - before1);
+  t2.push(bodyA, bodyB, t2.impulse - before2);
 }
 
 /**
@@ -202,7 +177,7 @@ function correctOverlap({ bodyA, bodyB, points, pointCount }, dt) {
 
     // Bodies that already move apart, such as after a bounce, need less help or none.
     // Lifting them as well would give them extra height, and so extra energy.
-    const separating = Math.max(speedAlong(axis, bodyA, bodyB), 0);
+    const separating = Math.max(axis.speed(bodyA, bodyB), 0);
     const wanted =
       Math.min(((penetration - SLOP) * CORRECTION_RATE) / dt, MAX_CORRECTION_SPEED) - separating;
     const speed =

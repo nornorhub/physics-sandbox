@@ -45,6 +45,12 @@ export class Entities {
     disposeMesh(entity.mesh);
   }
 
+  /** Finds the entity that a mesh belongs to. */
+  findByMesh(mesh) {
+    for (const entity of this.#all) if (entity.mesh === mesh) return entity;
+    return null;
+  }
+
   clear() {
     for (const entity of [...this.#all]) this.remove(entity);
   }

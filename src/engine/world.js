@@ -1,7 +1,10 @@
 import { findPairsBruteForce } from './collision/broadphase.js';
 import { Contact } from './collision/contact.js';
 import { collide, isOrdered } from './collision/narrowphase/index.js';
+import { RigidBody } from './body.js';
 import { Vec3 } from './math/vec3.js';
+import { Sphere } from './shapes/sphere.js';
+import { Grab, MAX_FOLLOW_SPEED } from './solver/grab.js';
 import { prepareContacts, solveContacts } from './solver/contact-solver.js';
 
 /**
@@ -21,6 +24,8 @@ export class World {
   #contactsByPair = new Map();
   /** Used contacts, ready for new pairs. */
   #pool = [];
+  #grab = null;
+  #grabAnchor = new RigidBody({ shape: new Sphere(1), mass: 0 });
 
   /**
    * @param {object} [options]
@@ -50,10 +55,30 @@ export class World {
     const index = this.bodies.indexOf(body);
     if (index === -1) return;
     this.bodies.splice(index, 1);
+    if (this.#grab?.body === body) this.release();
     for (const [key, contact] of this.#contactsByPair) {
       if (contact.bodyA === body || contact.bodyB === body) this.#contactsByPair.delete(key);
     }
     this.contacts = this.contacts.filter((c) => c.bodyA !== body && c.bodyB !== body);
+  }
+
+  /**
+   * Takes hold of a body. Move the `target` of the returned grab to drag it around.
+   * Only one body can be held at a time.
+   * @param {import('./body.js').RigidBody} body
+   * @param {Vec3} point The spot to hold, in world space.
+   */
+  grab(body, point) {
+    body.wake();
+    this.#grab = new Grab(body, point, this.#grabAnchor);
+    return this.#grab;
+  }
+
+  /** Lets go of the held body. It keeps its speed, which is what throws it. */
+  release() {
+    // When held by its edge, the body can swing faster than the spot that's being held.
+    this.#grab?.body.linearVelocity.clampLength(MAX_FOLLOW_SPEED);
+    this.#grab = null;
   }
 
   /**
@@ -76,7 +101,7 @@ export class World {
     for (const body of this.bodies) {
       if (!body.isStatic) this.#updateVelocity(body, dt);
     }
-    solveContacts(this.contacts, dt, this.iterations);
+    solveContacts(this.contacts, dt, this.iterations, this.#grab);
 
     for (const body of this.bodies) {
       if (!body.isStatic) this.#updatePosition(body, dt);

@@ -24,6 +24,19 @@ export function createMesh(shape, color) {
   return mesh;
 }
 
+const outlineMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide });
+
+/** Shows or hides a white outline: a slightly larger copy, of which you only see the inside. */
+export function setOutlined(mesh, outlined) {
+  if (!outlined) {
+    mesh.clear();
+  } else if (mesh.children.length === 0) {
+    const outline = new THREE.Mesh(mesh.geometry, outlineMaterial);
+    outline.scale.setScalar(1.06);
+    mesh.add(outline);
+  }
+}
+
 /** Frees the graphics memory that only this mesh uses. */
 export function disposeMesh(mesh) {
   mesh.material.dispose();

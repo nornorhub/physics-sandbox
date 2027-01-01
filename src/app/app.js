@@ -75,7 +75,8 @@ export class App {
     new SettingsPanel(container, this.settings, () => this.applySettings());
 
     window.addEventListener('keydown', (event) => {
-      if (event.target instanceof HTMLInputElement) return; // typing in the settings panel
+      const isTyping = event.target instanceof HTMLInputElement && event.target.type !== 'checkbox';
+      if (isTyping) return; // in the settings panel
       if (event.key === 'Delete' || event.key === 'Backspace') this.deleteSelected();
     });
 
@@ -105,13 +106,12 @@ export class App {
       aabb.min.z < spot.z + SPAWN_ROOM &&
       aabb.max.z > spot.z - SPAWN_ROOM;
 
-    // After every few tries, look higher up, where there's more room.
-    for (let attempt = 0; attempt < 60; attempt++) {
+    // After every few tries, look higher up. Above everything else, there's always room.
+    for (let attempt = 0; ; attempt++) {
       const height = 4 + Math.floor(attempt / 6);
       spot.set(randomBetween(-2, 2), height, randomBetween(-2, 2));
-      if (![...this.entities].some(isTaken)) break;
+      if (![...this.entities].some(isTaken)) return spot;
     }
-    return spot;
   }
 
   /** Adds an object in a random colour, using the current settings. */

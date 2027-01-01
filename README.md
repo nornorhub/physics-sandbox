@@ -6,6 +6,8 @@ Rendering uses [Three.js](https://threejs.org/). The **physics engine is written
 
 **Play it:** https://nornorhub.github.io/physics-sandbox/
 
+Version 1.0 was tested in Chrome and Edge on a computer. It should also work in Firefox and Safari, but that hasn't been checked yet ([#73](https://github.com/nornorhub/physics-sandbox/issues/73)).
+
 ## How to play
 
 | | Mouse | Touch |

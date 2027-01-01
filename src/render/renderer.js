@@ -121,10 +121,7 @@ export class Renderer {
    */
   showArea(height, radius) {
     this.#stopGlide();
-    const halfHeight = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    const halfWidth = Math.atan(Math.tan(halfHeight) * this.camera.aspect);
-    const distance = radius / Math.sin(Math.min(halfHeight, halfWidth));
-
+    const distance = this.#getFittingDistance(radius);
     this.controls.target.set(0, height * 0.4, 0); // a bit low, as the toolbar hides the bottom
     this.camera.position
       .copy(VIEW_DIRECTION)
@@ -133,12 +130,26 @@ export class Renderer {
     this.controls.update();
   }
 
+  /** How far away the camera must be to see everything within `radius` of its target. */
+  #getFittingDistance(radius) {
+    const halfHeight = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    const halfWidth = Math.atan(Math.tan(halfHeight) * this.camera.aspect);
+    return radius / Math.sin(Math.min(halfHeight, halfWidth));
+  }
+
   #resize() {
     const { clientWidth: width, clientHeight: height } = this.container;
     if (width === 0 || height === 0) return;
 
+    // Move closer or further away, so that turning a phone doesn't cut off the scene.
+    const oldDistance = this.#getFittingDistance(1);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.camera.position
+      .sub(this.controls.target)
+      .multiplyScalar(this.#getFittingDistance(1) / oldDistance)
+      .clampLength(this.controls.minDistance, this.controls.maxDistance)
+      .add(this.controls.target);
 
     // Many phones have 3 or more screen pixels per CSS pixel. Drawing them all is slow
     // and barely visible, so stop at 2 (NFR-2).

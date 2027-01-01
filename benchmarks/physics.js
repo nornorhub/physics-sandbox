@@ -66,9 +66,9 @@ function report(name, world, seconds) {
 }
 
 for (const [count, iterations] of [
-  [50, 6],
-  [200, 10],
-  [500, 10],
+  [50, 5],
+  [200, 8],
+  [500, 8],
 ]) {
   // The JavaScript engine speeds up code that it has seen often, so warm up first.
   for (let i = 0; i < 4; i++) measure(createPit(count, iterations), 15);

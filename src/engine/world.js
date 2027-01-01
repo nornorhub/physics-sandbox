@@ -15,6 +15,12 @@ import { prepareContacts, solveContacts } from './solver/contact-solver.js';
 const MAX_SPEED = 50;
 const MAX_SPIN = 50;
 
+/**
+ * Each step is done in this many smaller ones. For the same amount of work, more small steps
+ * keep tall stacks much steadier than more solver rounds do (design §5.1).
+ */
+const SUBSTEPS = 2;
+
 const scratch = new Vec3();
 
 /** Holds all the bodies and moves time forward (design §4 and §5.1). */
@@ -35,11 +41,14 @@ export class World {
    * @param {object} [options]
    * @param {Vec3} [options.gravity]
    * @param {number} [options.iterations] More solver rounds make stacks firmer, but cost time.
+   * @param {number} [options.airResistance] The share of their speed that objects lose per
+   *   second. A little (0.3) lets tall, swaying towers come to rest.
    */
-  constructor({ gravity = new Vec3(0, -9.81, 0), iterations = 10 } = {}) {
+  constructor({ gravity = new Vec3(0, -9.81, 0), iterations = 8, airResistance = 0 } = {}) {
     /** In m/s². */
     this.gravity = gravity.clone();
     this.iterations = iterations;
+    this.airResistance = airResistance;
     /** Use addBody and removeBody to change this list. */
     this.bodies = [];
     /** Everything that touched during the last step. Read-only. */
@@ -103,13 +112,21 @@ export class World {
    * @param {number} dt In seconds.
    */
   step(dt) {
-    this.#stepCount++;
     this.#grab?.body.wake(); // a held object never sleeps
 
     for (const body of this.bodies) {
       body.prevPosition.copy(body.position);
       body.prevOrientation.copy(body.orientation);
     }
+    for (let i = 0; i < SUBSTEPS; i++) this.#substep(dt / SUBSTEPS);
+    for (const body of this.bodies) {
+      body.force.set(0, 0, 0);
+      body.torque.set(0, 0, 0);
+    }
+  }
+
+  #substep(dt) {
+    this.#stepCount++;
 
     this.#broadphase.findPairs(this.#updateContact);
     this.#collectContacts();
@@ -129,15 +146,16 @@ export class World {
   }
 
   #updateVelocity(body, dt) {
+    const keep = 1 - this.airResistance * dt;
     body.linearVelocity
+      .scale(keep)
       .addScaled(this.gravity, dt)
       .addScaled(body.force, body.invMass * dt)
       .clampLength(MAX_SPEED);
     body.angularVelocity
+      .scale(keep)
       .addScaled(body.invInertiaWorld.transform(scratch.copy(body.torque)), dt)
       .clampLength(MAX_SPIN);
-    body.force.set(0, 0, 0);
-    body.torque.set(0, 0, 0);
   }
 
   #updatePosition(body, dt) {

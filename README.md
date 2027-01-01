@@ -30,14 +30,14 @@ The second row imitates a phone's processor, but not its graphics chip, so it's 
 
 Time the physics needs for one step, from `npm run benchmark`. At 60 FPS, physics and drawing together have 16.7 ms.
 
-| Objects in a walled pit | Before optimising | After |
+| Objects in a walled pit | Before M6 | After |
 |---|---|---|
-| 200, falling | 1.45 ms | 1.2 ms |
-| 200, at rest | 1.54 ms | 0.03 ms |
-| 500, falling | 5.3 ms | 3.9 ms |
-| 500, at rest | 6.7 ms | 0.2 ms |
+| 200, falling | 1.3 ms | 1.9 ms |
+| 200, at rest | 1.5 ms | 0.07 ms |
+| 500, falling | 4.8 ms | 6.4 ms |
+| 500, at rest | 6.0 ms | 0.3 ms |
 
-Most of the gain comes from letting resting objects sleep.
+Resting objects sleep, so they cost almost nothing. Moving ones cost a bit more than before: each step is now done as two half-steps, which keeps tall towers steady.
 
 ## Development
 

@@ -22,7 +22,7 @@ export class App {
   constructor(container) {
     // Phones are slower, so their solver does fewer rounds (NFR-2).
     const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
-    this.world = new World({ iterations: isTouchDevice ? 6 : 10 });
+    this.world = new World({ iterations: isTouchDevice ? 5 : 8, airResistance: 0.3 });
     this.world.addBody(
       new RigidBody({ shape: new Plane(new Vec3(0, 1, 0)), mass: 0, restitution: 0 }),
     );

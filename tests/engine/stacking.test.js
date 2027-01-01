@@ -6,11 +6,12 @@ const still = (body) => body.linearVelocity.length() < 0.01 && body.angularVeloc
 
 describe('stacks', () => {
   test.each([
-    [5, 6],
-    [5, 10],
-    [10, 10],
+    [5, 5], // phones use 5 rounds, and computers 8
+    [5, 8],
+    [8, 5],
+    [10, 8],
   ])('a tower of %i boxes stands still for 30 seconds (%i rounds)', (height, iterations) => {
-    const world = worldWithFloor({ iterations });
+    const world = worldWithFloor({ iterations, airResistance: 0.3 });
     // Slightly crooked, like a tower that somebody built by hand.
     const boxes = Array.from({ length: height }, (_, i) =>
       addBox(world, [Math.sin(i * 9) * 0.05, 0.5 + i * 1.02, Math.cos(i * 7) * 0.05], {
@@ -21,6 +22,7 @@ describe('stacks', () => {
     run(world, 2);
     const before = boxes.map((box) => box.position.clone());
     run(world, 30);
+    expect(boxes.every((box) => box.sleeping)).toBe(true);
     boxes.forEach((box, i) => {
       expect(box.position.clone().sub(before[i]).length()).toBeLessThan(0.1);
       expect(box.position.y).toBeCloseTo(0.5 + i, 1);

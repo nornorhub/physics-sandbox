@@ -195,12 +195,14 @@ flowchart LR
 
 1. **Broadphase:** cheaply find pairs whose bounding boxes overlap.
 2. **Narrowphase:** for each candidate pair, run the exact shape-vs-shape test and produce contact points. Their arrival speeds are noted now, before gravity is added. Otherwise a fully bouncy ball would jump a little higher every time.
-3. **Apply forces:** add gravity (and any drag or grab spring force) to each awake, dynamic body.
+3. **Apply forces:** add gravity and a little air resistance to each awake, dynamic body. Without air resistance, tall towers can keep swaying very slightly for a long time.
 4. **Integrate velocities:** `v += (F · invMass) · dt` and `ω += invInertiaWorld · τ · dt`.
 5. **Solve contacts:** adjust velocities so bodies stop moving into each other, then apply bounce and friction (§5.4).
 6. **Integrate positions:** `x += v · dt` and update the orientation from `ω`.
 7. **Sleeping:** put bodies that have been still for a while to sleep (§5.5).
 8. **Events:** report impacts above a threshold, for sound effects.
+
+Each step is done as **two half-steps** that go through all of this. For the same amount of work, more small steps keep tall stacks much steadier than more solver rounds do. Fast objects also move half as far between checks.
 
 **Integrator:** semi-implicit (symplectic) Euler: update velocity first, then move using the *new* velocity. It is as simple as basic Euler but much more stable, and it doesn't slowly gain energy (NFR-5).
 
@@ -226,7 +228,7 @@ A dispatch table picks the right test for each pair of shape types:
 ### 5.4 Contact solver: sequential impulses
 This is the approach used by Box2D and most game engines (Erin Catto's design).
 
-For each contact point, repeated N times (default 10 on desktop, 6 on mobile):
+For each contact point, repeated N times (8 on desktop, 5 on mobile, in each half-step):
 1. Compute the relative velocity at the contact point.
 2. Compute the impulse that would make the normal velocity zero (or bounce back, for restitution).
 3. **Clamp the *accumulated* impulse** so it never pulls bodies together. Clamping the total, not each individual impulse, is what makes it converge.

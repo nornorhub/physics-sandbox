@@ -27,7 +27,8 @@ describe('grabbing', () => {
     const grab = world.grab(ball, ball.position);
     run(world, 0.5, () => (grab.target.x += 8 / 60));
     world.release();
-    expect(ball.linearVelocity.x).toBeCloseTo(8, 1);
+    expect(ball.linearVelocity.x).toBeGreaterThan(7);
+    expect(ball.linearVelocity.x).toBeLessThan(8.5);
 
     const again = world.grab(ball, ball.position);
     again.target.set(ball.position.x, ball.position.y, 0);

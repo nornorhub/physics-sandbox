@@ -142,7 +142,7 @@ RigidBody
   invInertiaWorld        Mat3   (recomputed each step from orientation)
   restitution            number (bounciness, 0–1)
   friction               number
-  isSleeping, sleepTimer
+  sleeping, restTime
   aabb                   AABB
   prevPosition, prevOrientation   (for smooth rendering, see §6)
 ```
@@ -195,12 +195,14 @@ flowchart LR
 
 1. **Broadphase:** cheaply find pairs whose bounding boxes overlap.
 2. **Narrowphase:** for each candidate pair, run the exact shape-vs-shape test and produce contact points. Their arrival speeds are noted now, before gravity is added. Otherwise a fully bouncy ball would jump a little higher every time.
-3. **Apply forces:** add gravity (and any drag or grab spring force) to each awake, dynamic body.
+3. **Apply forces:** add gravity and a little air resistance to each awake, dynamic body. Without air resistance, tall towers can keep swaying very slightly for a long time.
 4. **Integrate velocities:** `v += (F · invMass) · dt` and `ω += invInertiaWorld · τ · dt`.
 5. **Solve contacts:** adjust velocities so bodies stop moving into each other, then apply bounce and friction (§5.4).
 6. **Integrate positions:** `x += v · dt` and update the orientation from `ω`.
 7. **Sleeping:** put bodies that have been still for a while to sleep (§5.5).
 8. **Events:** report impacts above a threshold, for sound effects.
+
+Each step is done as **two half-steps** that go through all of this. For the same amount of work, more small steps keep tall stacks much steadier than more solver rounds do. Fast objects also move half as far between checks.
 
 **Integrator:** semi-implicit (symplectic) Euler: update velocity first, then move using the *new* velocity. It is as simple as basic Euler but much more stable, and it doesn't slowly gain energy (NFR-5).
 
@@ -210,7 +212,7 @@ Testing every pair exactly is O(n²): 200 bodies would mean about 20,000 exact t
 - **v1:** brute-force AABB checks. Simple and obviously correct.
 - **v2:** **sweep-and-prune**. Sort AABBs along the x-axis and only compare boxes whose x-ranges overlap. This is roughly O(n log n), and nearly O(n) when objects barely move between frames.
 
-Both sit behind the same interface (`findPairs(bodies) → pairs`), so swapping one for the other changes nothing else. The brute-force version stays as a reference to test against.
+Both sit behind the same interface (`findPairs(onPair)`), so swapping one for the other changes nothing else. The brute-force version stays as a reference to test against.
 
 ### 5.3 Narrowphase
 A dispatch table picks the right test for each pair of shape types:
@@ -226,7 +228,7 @@ A dispatch table picks the right test for each pair of shape types:
 ### 5.4 Contact solver: sequential impulses
 This is the approach used by Box2D and most game engines (Erin Catto's design).
 
-For each contact point, repeated N times (default 10 on desktop, 6 on mobile):
+For each contact point, repeated N times (8 on desktop, 5 on mobile, in each half-step):
 1. Compute the relative velocity at the contact point.
 2. Compute the impulse that would make the normal velocity zero (or bounce back, for restitution).
 3. **Clamp the *accumulated* impulse** so it never pulls bodies together. Clamping the total, not each individual impulse, is what makes it converge.
@@ -241,9 +243,14 @@ Supporting techniques:
 - **Rolling resistance:** a small twist that slows rolling. A perfectly hard, round ball would otherwise roll forever.
 
 ### 5.5 Sleeping
-A body whose linear and angular speeds stay below a threshold for 0.5 s is put to sleep: it skips integration and solving. A sleeping body wakes when an awake body touches it, the user grabs it, or a setting changes. This saves a lot of work when most objects are resting (NFR-1, NFR-2) and removes the last bit of jitter in stacks.
+Bodies that have come to rest are put to sleep: they skip integration and solving. This saves a lot of work when most objects are resting (NFR-1, NFR-2) and removes the last bit of movement in stacks.
 
-*Known limitation:* putting bodies to sleep one at a time can wake or freeze stacks incorrectly. The proper fix is **island-based sleeping**, where groups of touching bodies sleep together. That's planned as a later improvement if needed.
+It happens per **island**, a group of bodies that touch each other, directly or through others. Static bodies, such as the floor, don't connect islands.
+- An island falls asleep when all its bodies have stayed below 0.06 m/s and 0.1 rad/s for 0.5 s.
+- It wakes as a whole when an awake body touches it, the user grabs part of it, something it touched is removed, or a setting changes.
+- Contacts between sleeping bodies are kept, so a stack continues where it left off instead of jolting.
+
+The first version of this design put bodies to sleep one at a time, which can freeze or wake stacks incorrectly.
 
 ### 5.6 Tunnelling (FR-8)
 Fast, small objects can pass through each other between frames. For "normal speeds":

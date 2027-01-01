@@ -38,6 +38,8 @@ export class Contact {
   pointCount = 0;
   /** Total twist so far that slows rolling. */
   rollingImpulse = new Vec3();
+  /** Identifies the pair. Used by the world. */
+  key = 0;
   /** The last step in which this pair was found. Used by the world. */
   lastStep = 0;
 

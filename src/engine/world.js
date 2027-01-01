@@ -1,9 +1,10 @@
-import { findPairsBruteForce } from './collision/broadphase.js';
+import { SweepAndPrune } from './collision/broadphase.js';
 import { Contact } from './collision/contact.js';
 import { collide, isOrdered } from './collision/narrowphase/index.js';
 import { RigidBody } from './body.js';
 import { Vec3 } from './math/vec3.js';
 import { Sphere } from './shapes/sphere.js';
+import { putRestingToSleep, updateIslands } from './sleeping.js';
 import { Grab, MAX_FOLLOW_SPEED } from './solver/grab.js';
 import { prepareContacts, solveContacts } from './solver/contact-solver.js';
 
@@ -14,6 +15,12 @@ import { prepareContacts, solveContacts } from './solver/contact-solver.js';
 const MAX_SPEED = 50;
 const MAX_SPIN = 50;
 
+/**
+ * Each step is done in this many smaller ones. For the same amount of work, more small steps
+ * keep tall stacks much steadier than more solver rounds do (design §5.1).
+ */
+const SUBSTEPS = 2;
+
 const scratch = new Vec3();
 
 /** Holds all the bodies and moves time forward (design §4 and §5.1). */
@@ -22,6 +29,9 @@ export class World {
   #stepCount = 0;
   /** Contacts by pair, so each step can continue from the one before. */
   #contactsByPair = new Map();
+  /** The contacts that need solving: all except those between sleeping bodies. */
+  #activeContacts = [];
+  #broadphase = new SweepAndPrune();
   /** Used contacts, ready for new pairs. */
   #pool = [];
   #grab = null;
@@ -31,11 +41,14 @@ export class World {
    * @param {object} [options]
    * @param {Vec3} [options.gravity]
    * @param {number} [options.iterations] More solver rounds make stacks firmer, but cost time.
+   * @param {number} [options.airResistance] The share of their speed that objects lose per
+   *   second. A little (0.3) lets tall, swaying towers come to rest.
    */
-  constructor({ gravity = new Vec3(0, -9.81, 0), iterations = 10 } = {}) {
+  constructor({ gravity = new Vec3(0, -9.81, 0), iterations = 8, airResistance = 0 } = {}) {
     /** In m/s². */
     this.gravity = gravity.clone();
     this.iterations = iterations;
+    this.airResistance = airResistance;
     /** Use addBody and removeBody to change this list. */
     this.bodies = [];
     /** Everything that touched during the last step. Read-only. */
@@ -47,6 +60,8 @@ export class World {
     if (this.bodies.includes(body)) throw new Error('The body is already in the world');
     body.id = this.#nextId++;
     this.bodies.push(body);
+    this.#broadphase.add(body);
+    body.wake();
     return body;
   }
 
@@ -55,11 +70,24 @@ export class World {
     const index = this.bodies.indexOf(body);
     if (index === -1) return;
     this.bodies.splice(index, 1);
+    this.#broadphase.remove(body);
     if (this.#grab?.body === body) this.release();
-    for (const [key, contact] of this.#contactsByPair) {
-      if (contact.bodyA === body || contact.bodyB === body) this.#contactsByPair.delete(key);
+    for (const contact of this.#contactsByPair.values()) {
+      if (contact.bodyA !== body && contact.bodyB !== body) continue;
+      // Whatever rested on this body must notice that it's gone.
+      contact.bodyA.wake();
+      contact.bodyB.wake();
+      this.#contactsByPair.delete(contact.key);
     }
     this.contacts = this.contacts.filter((c) => c.bodyA !== body && c.bodyB !== body);
+  }
+
+  /**
+   * Wakes everything up. Call this after changing gravity, friction or other settings, or
+   * after moving a static body.
+   */
+  wakeAll() {
+    for (const body of this.bodies) body.wake();
   }
 
   /**
@@ -87,37 +115,50 @@ export class World {
    * @param {number} dt In seconds.
    */
   step(dt) {
-    this.#stepCount++;
+    this.#grab?.body.wake(); // a held object never sleeps
 
     for (const body of this.bodies) {
       body.prevPosition.copy(body.position);
       body.prevOrientation.copy(body.orientation);
     }
-
-    findPairsBruteForce(this.bodies, this.#updateContact);
-    this.#collectContacts();
-    prepareContacts(this.contacts);
-
+    for (let i = 0; i < SUBSTEPS; i++) this.#substep(dt / SUBSTEPS);
     for (const body of this.bodies) {
-      if (!body.isStatic) this.#updateVelocity(body, dt);
-    }
-    solveContacts(this.contacts, dt, this.iterations, this.#grab);
-
-    for (const body of this.bodies) {
-      if (!body.isStatic) this.#updatePosition(body, dt);
+      body.force.set(0, 0, 0);
+      body.torque.set(0, 0, 0);
     }
   }
 
+  #substep(dt) {
+    this.#stepCount++;
+
+    this.#broadphase.findPairs(this.#updateContact);
+    this.#collectContacts();
+    updateIslands(this.bodies, this.contacts);
+    this.#collectActiveContacts();
+    prepareContacts(this.#activeContacts);
+
+    for (const body of this.bodies) {
+      if (isAwake(body)) this.#updateVelocity(body, dt);
+    }
+    solveContacts(this.#activeContacts, dt, this.iterations, this.#grab);
+
+    for (const body of this.bodies) {
+      if (isAwake(body)) this.#updatePosition(body, dt);
+    }
+    putRestingToSleep(this.bodies, dt);
+  }
+
   #updateVelocity(body, dt) {
+    const keep = 1 - this.airResistance * dt;
     body.linearVelocity
+      .scale(keep)
       .addScaled(this.gravity, dt)
       .addScaled(body.force, body.invMass * dt)
       .clampLength(MAX_SPEED);
     body.angularVelocity
+      .scale(keep)
       .addScaled(body.invInertiaWorld.transform(scratch.copy(body.torque)), dt)
       .clampLength(MAX_SPIN);
-    body.force.set(0, 0, 0);
-    body.torque.set(0, 0, 0);
   }
 
   #updatePosition(body, dt) {
@@ -133,12 +174,16 @@ export class World {
   }
 
   #updateContact = (a, b) => {
-    if (!isOrdered(a, b)) [a, b] = [b, a];
+    if (!isOrdered(a, b)) {
+      this.#updateContact(b, a);
+      return;
+    }
 
     const key = a.id * 2 ** 26 + b.id;
     let contact = this.#contactsByPair.get(key);
     if (!contact) {
       contact = (this.#pool.pop() ?? new Contact()).reset(a, b);
+      contact.key = key;
       this.#contactsByPair.set(key, contact);
     }
 
@@ -148,16 +193,37 @@ export class World {
     contact.lastStep = this.#stepCount;
   };
 
-  /** Lists this step's contacts, and forgets pairs that are no longer close. */
+  /**
+   * Lists this step's contacts, and forgets pairs that are no longer close. Pairs that don't
+   * move weren't checked, but still touch. Keeping them lets a stack wake up without a jolt.
+   */
   #collectContacts() {
     this.contacts.length = 0;
-    for (const [key, contact] of this.#contactsByPair) {
-      if (contact.lastStep === this.#stepCount && contact.pointCount > 0) {
-        this.contacts.push(contact);
+    for (const contact of this.#contactsByPair.values()) {
+      const wasChecked = contact.lastStep === this.#stepCount;
+      const isIdle = !isAwake(contact.bodyA) && !isAwake(contact.bodyB);
+      if (wasChecked || isIdle) {
+        if (contact.pointCount > 0) this.contacts.push(contact);
       } else {
-        this.#contactsByPair.delete(key);
+        if (contact.pointCount > 0) {
+          // They were touching until now, so one may have been resting on the other.
+          contact.bodyA.wake();
+          contact.bodyB.wake();
+        }
+        this.#contactsByPair.delete(contact.key);
         this.#pool.push(contact);
       }
     }
   }
+
+  #collectActiveContacts() {
+    this.#activeContacts.length = 0;
+    for (const contact of this.contacts) {
+      if (isAwake(contact.bodyA) || isAwake(contact.bodyB)) this.#activeContacts.push(contact);
+    }
+  }
+}
+
+function isAwake(body) {
+  return !body.isStatic && !body.sleeping;
 }

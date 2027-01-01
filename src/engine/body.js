@@ -51,6 +51,13 @@ export class RigidBody {
     this.restitution = restitution;
     this.friction = friction;
 
+    /** True while the body rests and is skipped. Read-only: use wake(). */
+    this.sleeping = false;
+    // Used to decide when to sleep (see sleeping.js).
+    this.restTime = 0;
+    this.islandParent = this;
+    this.islandFlag = false;
+
     // Short-lived speeds that move overlapping bodies apart. Used by the solver.
     this.correctionVelocity = new Vec3();
     this.correctionSpin = new Vec3();
@@ -71,8 +78,23 @@ export class RigidBody {
     return this.invMass === 0;
   }
 
-  /** Makes sure the body takes part in the simulation. Does nothing until M6 adds sleeping. */
-  wake() {}
+  /**
+   * Makes the body take part in the simulation again. Call this after changing a resting
+   * body by hand, because sleeping bodies ignore everything except being touched.
+   */
+  wake() {
+    this.sleeping = false;
+    this.restTime = 0;
+  }
+
+  /** Used by the world, when a body has come to rest. */
+  sleep() {
+    this.sleeping = true;
+    this.linearVelocity.set(0, 0, 0);
+    this.angularVelocity.set(0, 0, 0);
+    this.force.set(0, 0, 0);
+    this.torque.set(0, 0, 0);
+  }
 
   /** Call after changing the position or orientation by hand. The world does it every step. */
   updateDerived() {
@@ -88,6 +110,7 @@ export class RigidBody {
    * @param {Vec3} point
    */
   applyImpulse(impulse, point) {
+    this.wake();
     this.linearVelocity.addScaled(impulse, this.invMass);
     scratch.subVectors(point, this.position).crossVectors(scratch, impulse);
     this.angularVelocity.add(this.invInertiaWorld.transform(scratch));

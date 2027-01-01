@@ -43,7 +43,10 @@ export default [
   },
 
   // Tooling files run in Node.js.
-  { files: ['*.config.js'], languageOptions: { globals: globals.node } },
+  {
+    files: ['*.config.js', 'benchmarks/*.js'],
+    languageOptions: { globals: globals.node },
+  },
 
   // Every layer except the engine may use browser features such as `document`.
   // The engine doesn't get these globals, so using one there is a "not defined" error.

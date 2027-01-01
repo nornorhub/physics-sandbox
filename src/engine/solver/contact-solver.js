@@ -150,13 +150,15 @@ function solveNormal({ normal, targetSpeed }, bodyA, bodyB) {
 }
 
 /** Resists sliding, up to a limit that grows with how hard the surfaces press together. */
-function solveFriction([t1, t2], limit, bodyA, bodyB) {
+function solveFriction(tangents, limit, bodyA, bodyB) {
+  const t1 = tangents[0];
+  const t2 = tangents[1];
   const before1 = t1.impulse;
   const before2 = t2.impulse;
   t1.impulse -= t1.mass * t1.speed(bodyA, bodyB);
   t2.impulse -= t2.mass * t2.speed(bodyA, bodyB);
 
-  const total = Math.hypot(t1.impulse, t2.impulse);
+  const total = Math.sqrt(t1.impulse * t1.impulse + t2.impulse * t2.impulse);
   if (total > limit) {
     t1.impulse *= limit / total;
     t2.impulse *= limit / total;

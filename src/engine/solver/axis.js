@@ -27,21 +27,47 @@ export class Axis {
       1 / (bodyA.invMass + bodyB.invMass + this.turnA.dot(this.spinA) + this.turnB.dot(this.spinB));
   }
 
+  // The next two run tens of thousands of times per step. Writing out the sums, instead of
+  // calling Vec3 methods, makes them faster and creates less garbage for the browser to clean up.
+
   /** How fast B moves away from A along this axis, at the shared point. */
   speed(bodyA, bodyB) {
+    const { direction, turnA, turnB } = this;
+    const moveA = bodyA.linearVelocity;
+    const moveB = bodyB.linearVelocity;
+    const spinA = bodyA.angularVelocity;
+    const spinB = bodyB.angularVelocity;
     return (
-      this.direction.dot(bodyB.linearVelocity) -
-      this.direction.dot(bodyA.linearVelocity) +
-      this.turnB.dot(bodyB.angularVelocity) -
-      this.turnA.dot(bodyA.angularVelocity)
+      direction.x * (moveB.x - moveA.x) +
+      direction.y * (moveB.y - moveA.y) +
+      direction.z * (moveB.z - moveA.z) +
+      (turnB.x * spinB.x + turnB.y * spinB.y + turnB.z * spinB.z) -
+      (turnA.x * spinA.x + turnA.y * spinA.y + turnA.z * spinA.z)
     );
   }
 
   /** Pushes B along the axis, and A the opposite way. */
   push(bodyA, bodyB, impulse) {
-    bodyA.linearVelocity.addScaled(this.direction, -impulse * bodyA.invMass);
-    bodyA.angularVelocity.addScaled(this.spinA, -impulse);
-    bodyB.linearVelocity.addScaled(this.direction, impulse * bodyB.invMass);
-    bodyB.angularVelocity.addScaled(this.spinB, impulse);
+    const { direction, spinA, spinB } = this;
+    const a = impulse * bodyA.invMass;
+    const b = impulse * bodyB.invMass;
+
+    const moveA = bodyA.linearVelocity;
+    moveA.x -= direction.x * a;
+    moveA.y -= direction.y * a;
+    moveA.z -= direction.z * a;
+    const moveB = bodyB.linearVelocity;
+    moveB.x += direction.x * b;
+    moveB.y += direction.y * b;
+    moveB.z += direction.z * b;
+
+    const angularA = bodyA.angularVelocity;
+    angularA.x -= spinA.x * impulse;
+    angularA.y -= spinA.y * impulse;
+    angularA.z -= spinA.z * impulse;
+    const angularB = bodyB.angularVelocity;
+    angularB.x += spinB.x * impulse;
+    angularB.y += spinB.y * impulse;
+    angularB.z += spinB.z * impulse;
   }
 }

@@ -142,7 +142,7 @@ RigidBody
   invInertiaWorld        Mat3   (recomputed each step from orientation)
   restitution            number (bounciness, 0–1)
   friction               number
-  isSleeping, sleepTimer
+  sleeping, restTime
   aabb                   AABB
   prevPosition, prevOrientation   (for smooth rendering, see §6)
 ```
@@ -210,7 +210,7 @@ Testing every pair exactly is O(n²): 200 bodies would mean about 20,000 exact t
 - **v1:** brute-force AABB checks. Simple and obviously correct.
 - **v2:** **sweep-and-prune**. Sort AABBs along the x-axis and only compare boxes whose x-ranges overlap. This is roughly O(n log n), and nearly O(n) when objects barely move between frames.
 
-Both sit behind the same interface (`findPairs(bodies) → pairs`), so swapping one for the other changes nothing else. The brute-force version stays as a reference to test against.
+Both sit behind the same interface (`findPairs(onPair)`), so swapping one for the other changes nothing else. The brute-force version stays as a reference to test against.
 
 ### 5.3 Narrowphase
 A dispatch table picks the right test for each pair of shape types:
@@ -241,9 +241,14 @@ Supporting techniques:
 - **Rolling resistance:** a small twist that slows rolling. A perfectly hard, round ball would otherwise roll forever.
 
 ### 5.5 Sleeping
-A body whose linear and angular speeds stay below a threshold for 0.5 s is put to sleep: it skips integration and solving. A sleeping body wakes when an awake body touches it, the user grabs it, or a setting changes. This saves a lot of work when most objects are resting (NFR-1, NFR-2) and removes the last bit of jitter in stacks.
+Bodies that have come to rest are put to sleep: they skip integration and solving. This saves a lot of work when most objects are resting (NFR-1, NFR-2) and removes the last bit of movement in stacks.
 
-*Known limitation:* putting bodies to sleep one at a time can wake or freeze stacks incorrectly. The proper fix is **island-based sleeping**, where groups of touching bodies sleep together. That's planned as a later improvement if needed.
+It happens per **island**, a group of bodies that touch each other, directly or through others. Static bodies, such as the floor, don't connect islands.
+- An island falls asleep when all its bodies have stayed below 0.06 m/s and 0.1 rad/s for 0.5 s.
+- It wakes as a whole when an awake body touches it, the user grabs part of it, something it touched is removed, or a setting changes.
+- Contacts between sleeping bodies are kept, so a stack continues where it left off instead of jolting.
+
+The first version of this design put bodies to sleep one at a time, which can freeze or wake stacks incorrectly.
 
 ### 5.6 Tunnelling (FR-8)
 Fast, small objects can pass through each other between frames. For "normal speeds":

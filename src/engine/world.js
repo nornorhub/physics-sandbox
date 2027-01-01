@@ -4,7 +4,7 @@ import { collide, isOrdered } from './collision/narrowphase/index.js';
 import { RigidBody } from './body.js';
 import { Vec3 } from './math/vec3.js';
 import { Sphere } from './shapes/sphere.js';
-import { Grab } from './solver/grab.js';
+import { Grab, MAX_FOLLOW_SPEED } from './solver/grab.js';
 import { prepareContacts, solveContacts } from './solver/contact-solver.js';
 
 /**
@@ -76,6 +76,8 @@ export class World {
 
   /** Lets go of the held body. It keeps its speed, which is what throws it. */
   release() {
+    // When held by its edge, the body can swing faster than the spot that's being held.
+    this.#grab?.body.linearVelocity.clampLength(MAX_FOLLOW_SPEED);
     this.#grab = null;
   }
 

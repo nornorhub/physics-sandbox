@@ -5,7 +5,7 @@ import { Axis } from './axis.js';
 const FOLLOW_RATE = 15;
 
 /** The fastest a held object moves, in m/s. This also limits how hard you can throw. */
-const MAX_FOLLOW_SPEED = 14;
+export const MAX_FOLLOW_SPEED = 14;
 
 /** The strongest pull, as an acceleration in m/s². Light and heavy objects feel the same. */
 const MAX_PULL = 300;

@@ -1,12 +1,10 @@
 import * as THREE from 'three';
 import { Vec3 } from '../engine/index.js';
+import { findDragTarget } from './drag-target.js';
 import { PointerInput } from './pointer.js';
 
 /**
  * Lets the user pick up, drag and throw objects (design §8).
- *
- * The object moves across an invisible plane that faces the camera, so it stays at the same
- * distance. Near the floor it slides along the floor instead, and never gets dragged below it.
  */
 export class GrabTool {
   #world;
@@ -19,8 +17,9 @@ export class GrabTool {
 
   #raycaster = new THREE.Raycaster();
   #dragPlane = new THREE.Plane();
-  #lowPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0));
-  #hit = new THREE.Vector3();
+  /** The height of the held spot when the object rests on the floor. */
+  #lowest = 0;
+  #target = new THREE.Vector3();
 
   /**
    * @param {object} parts
@@ -69,9 +68,7 @@ export class GrabTool {
 
     const facing = this.#renderer.camera.getWorldDirection(new THREE.Vector3());
     this.#dragPlane.setFromNormalAndCoplanarPoint(facing, point);
-    // The height of this point if the object were resting on the floor.
-    const lowest = Math.min(point.y - body.aabb.min.y, point.y);
-    this.#lowPlane.constant = -lowest;
+    this.#lowest = Math.min(point.y - body.aabb.min.y, point.y);
 
     this.#renderer.setCameraControl(false);
     this.#onSelect(entity);
@@ -82,12 +79,10 @@ export class GrabTool {
     if (!this.#held) return;
     this.#aim(position);
 
-    const { ray } = this.#raycaster;
-    if (!ray.intersectPlane(this.#dragPlane, this.#hit)) return;
-    if (this.#lowPlane.distanceToPoint(this.#hit) < 0) {
-      if (!ray.intersectPlane(this.#lowPlane, this.#hit)) return;
+    const target = this.#target;
+    if (findDragTarget(this.#raycaster.ray, this.#dragPlane, this.#lowest, target)) {
+      this.#grab.target.set(target.x, target.y, target.z);
     }
-    this.#grab.target.set(this.#hit.x, this.#hit.y, this.#hit.z);
   }
 
   #aim({ x, y }) {

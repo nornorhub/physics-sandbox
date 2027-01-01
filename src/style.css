@@ -138,7 +138,7 @@ body {
   background: #e6edf2;
 }
 
-@media (max-width: 500px) {
+@media (max-width: 520px) {
   .scene-menu {
     bottom: calc(148px + env(safe-area-inset-bottom)); /* the toolbar has two rows here */
   }

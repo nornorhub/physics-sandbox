@@ -74,11 +74,13 @@ export class App {
     });
     new SettingsPanel(container, this.settings, () => this.applySettings());
 
-    window.addEventListener('keydown', (event) => {
+    const onKeyDown = (event) => {
       const isTyping = event.target instanceof HTMLInputElement && event.target.type !== 'checkbox';
       if (isTyping) return; // in the settings panel
       if (event.key === 'Delete' || event.key === 'Backspace') this.deleteSelected();
-    });
+    };
+    // The settings panel keeps key presses to itself. `capture` lets us see them first.
+    window.addEventListener('keydown', onKeyDown, { capture: true });
 
     this.applySettings();
     this.loadScene(this.#scene);

@@ -92,23 +92,47 @@ describe('box against box', () => {
     expect(touch(a, b).pointCount).toBe(0);
   });
 
-  test('pushing random overlapping boxes apart along the normal really separates them', () => {
+  /** Calls back for many random pairs of boxes that touch. Always the same ones. */
+  function forRandomHits(callback) {
     let seed = 1;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const between = (min, max) => min + random() * (max - min);
     const vec = (min, max) => new Vec3(between(min, max), between(min, max), between(min, max));
+    const spin = () => turned(between(-1, 1), between(-1, 1), between(-1, 1), between(0, 6));
     let hits = 0;
     for (let i = 0; i < 3000; i++) {
-      const spin = () => turned(between(-1, 1), between(-1, 1), between(-1, 1), between(0, 6));
       const a = cube(vec(-1, 1), spin(), vec(0.3, 1.5));
       const b = cube(vec(-1, 1), spin(), vec(0.3, 1.5));
       const contact = touch(a, b);
       if (contact.pointCount === 0) continue;
       hits++;
+      callback(a, b, contact);
+    }
+    expect(hits).toBeGreaterThan(1000);
+  }
+
+  test('a shallow contact point always lies on both boxes', () => {
+    const outside = (box, point) => {
+      const local = box.rotation.transformTransposed(point.clone().sub(box.position));
+      const { x, y, z } = box.shape.halfExtents;
+      return Math.max(Math.abs(local.x) - x, Math.abs(local.y) - y, Math.abs(local.z) - z);
+    };
+    forRandomHits((a, b, { normal, points }) => {
+      // Move them until they only just touch.
+      const deepest = Math.max(...points.map((p) => p.penetration));
+      b.position.addScaled(normal, deepest - 0.01);
+      for (const { position } of pointsOf(touch(a, b))) {
+        expect(outside(a, position)).toBeLessThan(0.03);
+        expect(outside(b, position)).toBeLessThan(0.03);
+      }
+    });
+  });
+
+  test('pushing random overlapping boxes apart along the normal really separates them', () => {
+    forRandomHits((a, b, contact) => {
       const deepest = Math.max(...pointsOf(contact).map((p) => p.penetration));
       b.position.addScaled(contact.normal, deepest + 0.03); // a little over the contact margin
       expect(touch(a, b).pointCount).toBe(0);
-    }
-    expect(hits).toBeGreaterThan(1000);
+    });
   });
 });

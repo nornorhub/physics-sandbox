@@ -41,7 +41,7 @@ export class Mat3 {
 
   /**
    * Sets this to `R * D * Rᵀ`: a body's inertia, turned from the body's own axes to world axes.
-   * @param {Mat3} rotation R
+   * @param {Mat3} rotation R. Must not be this matrix.
    * @param {import('./vec3.js').Vec3} diagonal The three values on D's diagonal.
    */
   setRotatedDiagonal(rotation, diagonal) {

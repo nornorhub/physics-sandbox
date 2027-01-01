@@ -64,7 +64,9 @@ physics-sandbox/
 ├── eslint.config.js
 ├── docs/
 │   ├── requirements.md
-│   └── design.md
+│   ├── design.md
+│   └── plan.md
+├── benchmarks/                 # physics speed, `npm run benchmark`
 ├── src/
 │   ├── main.js                 # entry point: creates App
 │   ├── engine/                 # ⛔ no Three.js, no DOM
@@ -78,7 +80,9 @@ physics-sandbox/
 │   │   │   ├── narrowphase/    # sphere-sphere.js, box-box.js, …
 │   │   │   └── contact.js      # Contact / ContactPoint data
 │   │   ├── solver/
-│   │   │   └── contact-solver.js
+│   │   │   ├── contact-solver.js
+│   │   │   ├── axis.js         # pushes along one direction
+│   │   │   └── grab.js         # pulls a held body
 │   │   └── sleeping.js
 │   ├── render/
 │   │   ├── renderer.js         # Three.js scene, camera, lights, shadows
@@ -86,6 +90,7 @@ physics-sandbox/
 │   │   └── debug-draw.js       # wireframes, contacts, velocity arrows
 │   ├── input/
 │   │   ├── pointer.js          # unified mouse + touch (Pointer Events)
+│   │   ├── drag-target.js      # where a dragged object should go
 │   │   └── grab-tool.js        # pick, drag, throw
 │   ├── ui/
 │   │   ├── toolbar.js          # spawn / delete / pause buttons
@@ -95,11 +100,14 @@ physics-sandbox/
 │       ├── app.js              # creates and connects all layers
 │       ├── loop.js             # fixed-timestep game loop
 │       ├── entities.js         # keeps body ↔ mesh pairs together
+│       ├── settings.js         # starting values of the settings
 │       ├── presets.js          # box tower, dominoes, ball pit
 │       ├── storage.js          # save/load (Could)
 │       └── audio.js            # collision sounds (Could)
 └── tests/
-    └── engine/                 # mirrors src/engine/
+    ├── app/
+    ├── engine/                 # mirrors src/engine/
+    └── input/
 ```
 
 ---
@@ -236,7 +244,7 @@ For each contact point, repeated N times (8 on desktop, 5 on mobile, in each hal
 
 Supporting techniques:
 - **There and back:** rounds alternate between going up and down the list of contacts, and each contact solves its points forwards and then backwards. Solving in one fixed order makes towers sway.
-- **Warm starting:** start each frame from last frame's impulses (matched using `featureId`). Without it, stacks jitter and sink.
+- **Warm starting:** start each frame from last frame's impulses (matched using `featureId`). Without it, stacks jitter and sink. It is skipped for points that already move apart faster than 0.5 m/s, because repeating an impact would add energy.
 - **Position correction (split impulses):** a small extra push to undo overlap, with a "slop" of 5 mm tolerated so resting bodies don't jitter. The push uses a separate speed that only lasts for one step. The original plan (Baumgarte) adds it to the real speed, which makes overlapping objects pop apart.
 - **Restitution threshold:** only bounce when bodies hit each other faster than about 0.5 m/s. Otherwise resting objects buzz constantly.
 - **Contact margin:** surfaces less than 2 cm apart already count as a contact, but may still close the gap. Objects then land gently instead of first sinking in.
@@ -247,7 +255,7 @@ Bodies that have come to rest are put to sleep: they skip integration and solvin
 
 It happens per **island**, a group of bodies that touch each other, directly or through others. Static bodies, such as the floor, don't connect islands.
 - An island falls asleep when all its bodies have stayed below 0.06 m/s and 0.1 rad/s for 0.5 s.
-- It wakes as a whole when an awake body touches it, the user grabs part of it, something it touched is removed, or a setting changes.
+- It wakes as a whole when an awake body touches it, the user grabs part of it, something it touched is moved or removed, or a setting changes.
 - Contacts between sleeping bodies are kept, so a stack continues where it left off instead of jolting.
 
 The first version of this design put bodies to sleep one at a time, which can freeze or wake stacks incorrectly.
@@ -326,8 +334,8 @@ Only the first finger can grab. While it holds an object, the camera stays still
 
 ## 9. UI
 
-- **Toolbar** (plain HTML and CSS, large touch-friendly buttons): Sphere, Box, Delete, Clear, Pause/Play, Step, Reset, Presets.
-- **Settings panel** (`lil-gui`, collapsed by default on mobile): gravity, bounciness, friction, time scale, solver iterations, debug toggles.
+- **Toolbar** (plain HTML and CSS, large touch-friendly buttons): Sphere, Box, Delete, Clear, Pause/Play, Step, Reset, Scenes.
+- **Settings panel** (`lil-gui`, collapsed by default on mobile): gravity, bounciness, friction, speed, solver rounds ("stack firmness") and the debug view.
 - **Stats:** FPS and body count in a corner (FR-21).
 
 ---
@@ -348,26 +356,30 @@ Only the first finger can grab. While it holds an object, the camera stays still
 
 ## 11. Requirements traceability
 
-| Requirement | Where it's handled |
-|---|---|
-| FR-1, FR-2 | `render/renderer.js`, OrbitControls |
-| FR-3, FR-4, FR-5, FR-6 | `ui/toolbar.js`, `app/entities.js`, `engine/shapes/` |
-| FR-7, FR-10 | `engine/world.js` (forces, integration) |
-| FR-8, FR-9 | `engine/collision/`, `engine/solver/` |
-| FR-11 | Warm starting (§5.4), sleeping (§5.5) |
-| FR-12 | Future `engine/constraints/` (Could) |
-| FR-13 | `input/grab-tool.js` |
-| FR-14, FR-15, FR-17 | `app/loop.js` |
-| FR-16 | `engine/world.js` `applyImpulse` + toolbar |
-| FR-18 | `ui/settings-panel.js` |
-| FR-19, FR-20 | `app/presets.js`, `app/storage.js` |
-| FR-21, FR-22 | `ui/stats.js`, `render/debug-draw.js` |
-| FR-23 | `world.onCollision` + `app/audio.js` (Web Audio API) |
-| NFR-1, NFR-2 | Broadphase (§5.2), sleeping (§5.5), no allocations in hot path (§4), mobile render settings (§7) |
-| NFR-4 | Pointer Events (§8), toolbar (§9) |
-| NFR-5, NFR-6 | Symplectic Euler, fixed timestep, warm starting, slop |
-| NFR-7 | Layer rules (§1), ESLint/Prettier, Vitest |
-| NFR-9 | GitHub Actions → Pages |
+Checked for version 1.0.0. ✅ = done, 🔶 = partly checked, ⏳ = a Could, left for later.
+
+| Requirement | Where it's handled | 1.0.0 |
+|---|---|---|
+| FR-1, FR-2 | `render/renderer.js`, OrbitControls | ✅ |
+| FR-3, FR-4, FR-5, FR-6 | `ui/toolbar.js`, `app/entities.js`, `engine/shapes/` | ✅ balls and boxes; more shapes ⏳ |
+| FR-7, FR-10 | `engine/world.js` (forces, integration) | ✅ |
+| FR-8, FR-9 | `engine/collision/`, `engine/solver/` | ✅ |
+| FR-11 | Warm starting (§5.4), sleeping (§5.5) | ✅ |
+| FR-12 | Future `engine/constraints/` | ⏳ |
+| FR-13 | `input/grab-tool.js`, `engine/solver/grab.js` | ✅ |
+| FR-14, FR-15, FR-17 | `app/loop.js` | ✅ |
+| FR-16 | `engine/world.js` `applyImpulse` + toolbar | ⏳ |
+| FR-18 | `ui/settings-panel.js` | ✅ |
+| FR-19 | `app/presets.js` | ✅ |
+| FR-20 | Future `app/storage.js` | ⏳ |
+| FR-21, FR-22 | `ui/stats.js`, `render/debug-draw.js` | ✅ |
+| FR-23 | `world.onCollision` + future `app/audio.js` (Web Audio API) | ⏳ |
+| NFR-1, NFR-2, NFR-8 | Broadphase (§5.2), sleeping (§5.5), few allocations in hot path (§4), mobile render settings (§7) | 🔶 met on a fast PC and a simulated phone; no mid-range laptop or real phone measured |
+| NFR-3 | Standard web APIs, WebGL 2 message in `main.js` | 🔶 Chrome and Edge checked; Firefox, Safari and real phones still to do ([#73](https://github.com/nornorhub/physics-sandbox/issues/73)) |
+| NFR-4 | Pointer Events (§8), toolbar (§9) | 🔶 checked with simulated touch |
+| NFR-5, NFR-6 | Symplectic Euler, fixed timestep, warm starting, slop | ✅ |
+| NFR-7 | Layer rules (§1), ESLint/Prettier, Vitest | ✅ |
+| NFR-9 | GitHub Actions → Pages | ✅ |
 
 ---
 

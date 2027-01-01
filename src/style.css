@@ -79,11 +79,6 @@ body {
   }
 }
 
-.toolbar button[aria-pressed='true'] {
-  background: #d5e6f5;
-  color: #1a5f9e;
-}
-
 .toolbar button:focus-visible {
   outline: 2px solid #3a86c8;
 }
@@ -109,5 +104,90 @@ body {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     width: min(100% - 24px, 340px);
+  }
+}
+
+.scene-menu {
+  /* Sits above the toolbar. Popovers are placed in the middle of the screen by default. */
+  inset: auto auto calc(92px + env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 20px rgb(40 50 60 / 25%);
+}
+
+.scene-menu button {
+  display: block;
+  width: 180px;
+  height: 46px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: #26323c;
+  font:
+    500 15px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.scene-menu button:hover,
+.scene-menu button:focus-visible {
+  background: #e6edf2;
+}
+
+@media (max-width: 520px) {
+  .scene-menu {
+    bottom: calc(148px + env(safe-area-inset-bottom)); /* the toolbar has two rows here */
+  }
+}
+
+/* The settings panel comes from lil-gui. These rules only place it and set its colours. */
+.lil-gui.settings {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  max-height: calc(100% - 180px);
+  border-radius: 12px;
+  overflow: hidden;
+  --width: 250px;
+  --background-color: rgb(255 255 255 / 90%);
+  --title-background-color: transparent;
+  --title-text-color: #26323c;
+  --text-color: #26323c;
+  --widget-color: #dde6ec;
+  --hover-color: #d0dce4;
+  --focus-color: #c3d2dc;
+  --number-color: #1a5f9e;
+  --string-color: #1a5f9e;
+  --font-size: 13px;
+  --input-font-size: 13px;
+  --title-height: 40px;
+}
+
+.lil-gui.settings.lil-closed {
+  --width: 110px;
+}
+
+@media (max-height: 500px) {
+  .lil-gui.settings {
+    max-height: calc(100% - 100px);
+  }
+}
+
+.message {
+  max-width: 30em;
+  margin: 30vh auto 0;
+  padding: 0 24px;
+  color: #26323c;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+@media (pointer: coarse) {
+  .lil-gui.settings {
+    --input-font-size: 16px; /* iPhones zoom in on text boxes with smaller text */
   }
 }

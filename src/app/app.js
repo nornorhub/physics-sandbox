@@ -3,12 +3,22 @@ import { GrabTool } from '../input/grab-tool.js';
 import { DebugDraw } from '../render/debug-draw.js';
 import { setOutlined } from '../render/mesh-factory.js';
 import { Renderer } from '../render/renderer.js';
+import { SettingsPanel } from '../ui/settings-panel.js';
 import { Stats } from '../ui/stats.js';
 import { Toolbar } from '../ui/toolbar.js';
 import { Entities } from './entities.js';
 import { Loop } from './loop.js';
+import { PRESETS } from './presets.js';
+import { createSettings } from './settings.js';
 
 const COLORS = [0xe8633a, 0xf2b134, 0x4fb286, 0x3a86c8, 0x8e6bbf, 0xe0567f];
+const WALL_COLOR = 0xf7f4ee;
+
+/** Lets swaying towers come to rest. See World. */
+const AIR_RESISTANCE = 0.3;
+
+/** Half the size of the free space that a new object needs, in metres. */
+const SPAWN_ROOM = 0.9;
 
 /** Objects this far from the centre are removed. Fog has hidden them long before. In m. */
 const WORLD_RADIUS = 100;
@@ -17,15 +27,15 @@ const WORLD_RADIUS = 100;
 export class App {
   /** The entity the user touched last, or null. */
   #selected = null;
+  /** The key of the scene that Reset goes back to. */
+  #scene = 'tower';
 
   /** @param {HTMLElement} container */
   constructor(container) {
-    // Phones are slower, so their solver does fewer rounds (NFR-2).
-    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
-    this.world = new World({ iterations: isTouchDevice ? 5 : 8, airResistance: 0.3 });
-    this.world.addBody(
-      new RigidBody({ shape: new Plane(new Vec3(0, 1, 0)), mass: 0, restitution: 0 }),
-    );
+    this.settings = createSettings(window.matchMedia('(pointer: coarse)').matches);
+    this.world = new World({ airResistance: AIR_RESISTANCE });
+    this.floor = new RigidBody({ shape: new Plane(new Vec3(0, 1, 0)), mass: 0, restitution: 0 });
+    this.world.addBody(this.floor);
 
     this.renderer = new Renderer(container);
     this.entities = new Entities(this.world, this.renderer.scene);
@@ -52,7 +62,7 @@ export class App {
       onSelect: (entity) => this.select(entity),
     });
 
-    this.toolbar = new Toolbar(container, {
+    this.toolbar = new Toolbar(container, PRESETS, {
       onSphere: () => this.spawn(new Sphere(0.5)),
       onBox: () => this.spawn(new Box(new Vec3(0.5, 0.5, 0.5))),
       onDelete: () => this.deleteSelected(),
@@ -60,12 +70,20 @@ export class App {
       onPause: () => this.togglePause(),
       onStep: () => this.loop.stepOnce(),
       onReset: () => this.reset(),
-      onDebug: () => this.toggleDebug(),
+      onScene: (key) => this.loadScene(key),
     });
+    new SettingsPanel(container, this.settings, () => this.applySettings());
 
-    window.addEventListener('keydown', (event) => {
+    const onKeyDown = (event) => {
+      const isTyping = event.target instanceof HTMLInputElement && event.target.type !== 'checkbox';
+      if (isTyping) return; // in the settings panel
       if (event.key === 'Delete' || event.key === 'Backspace') this.deleteSelected();
-    });
+    };
+    // The settings panel keeps key presses to itself. `capture` lets us see them first.
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+
+    this.applySettings();
+    this.loadScene(this.#scene);
   }
 
   start() {
@@ -74,12 +92,60 @@ export class App {
 
   /** Drops an object, slightly turned, from a random spot above the middle of the floor. */
   spawn(shape) {
-    const position = new Vec3(randomBetween(-1.5, 1.5), 4, randomBetween(-1.5, 1.5));
-    const color = COLORS[Math.floor(Math.random() * COLORS.length)];
     const axis = new Vec3(Math.random() - 0.5, 1, Math.random() - 0.5).normalize();
     const orientation = new Quat().setFromAxisAngle(axis, randomBetween(0, 2 * Math.PI));
-    const restitution = shape.type === 'box' ? 0.2 : 0.6;
-    this.entities.spawn({ shape, position, orientation, restitution }, color);
+    this.#add({ shape, position: this.#findFreeSpot(), orientation });
+  }
+
+  /** Objects that appear inside others would push them away. */
+  #findFreeSpot() {
+    const spot = new Vec3();
+    const isTaken = ({ body: { aabb } }) =>
+      aabb.min.x < spot.x + SPAWN_ROOM &&
+      aabb.max.x > spot.x - SPAWN_ROOM &&
+      aabb.min.y < spot.y + SPAWN_ROOM &&
+      aabb.max.y > spot.y - SPAWN_ROOM &&
+      aabb.min.z < spot.z + SPAWN_ROOM &&
+      aabb.max.z > spot.z - SPAWN_ROOM;
+
+    // After every few tries, look higher up. Above everything else, there's always room.
+    for (let attempt = 0; ; attempt++) {
+      const height = 4 + Math.floor(attempt / 6);
+      spot.set(randomBetween(-2, 2), height, randomBetween(-2, 2));
+      if (![...this.entities].some(isTaken)) return spot;
+    }
+  }
+
+  /** Adds an object in a random colour, using the current settings. */
+  #add(bodyOptions) {
+    const color = bodyOptions.mass === 0 ? WALL_COLOR : pickRandom(COLORS);
+    const { bounciness: restitution, friction } = this.settings;
+    this.entities.spawn({ ...bodyOptions, restitution, friction }, color);
+  }
+
+  /** @param {string} key One of the keys in PRESETS. */
+  loadScene(key) {
+    this.#scene = key;
+    const { create, height, radius } = PRESETS[key];
+    this.clear();
+    for (const bodyOptions of create()) this.#add(bodyOptions);
+    if (this.loop.paused) this.togglePause();
+    this.renderer.showArea(height, radius);
+  }
+
+  /** Makes the world match the settings panel. */
+  applySettings() {
+    const { gravity, bounciness, friction, speed, iterations, debugView } = this.settings;
+    this.world.gravity.set(0, -gravity, 0);
+    this.world.iterations = iterations;
+    this.floor.friction = friction;
+    for (const { body } of this.entities) {
+      body.restitution = bounciness;
+      body.friction = friction;
+    }
+    this.world.wakeAll(); // sleeping objects wouldn't notice the change
+    this.loop.timeScale = speed;
+    this.debugDraw.visible = debugView;
   }
 
   /** @param {object | null} entity */
@@ -110,15 +176,9 @@ export class App {
     this.toolbar.setPaused(this.loop.paused);
   }
 
-  toggleDebug() {
-    this.debugDraw.visible = !this.debugDraw.visible;
-    this.toolbar.setDebug(this.debugDraw.visible);
-  }
-
-  /** Goes back to the starting scene: an empty floor, with time running. */
+  /** Starts the current scene again, with time running. */
   reset() {
-    this.clear();
-    if (this.loop.paused) this.togglePause();
+    this.loadScene(this.#scene);
   }
 
   /** Removes objects that were thrown out of sight, so they don't slow things down. */
@@ -133,4 +193,8 @@ export class App {
 
 function randomBetween(min, max) {
   return min + Math.random() * (max - min);
+}
+
+function pickRandom(list) {
+  return list[Math.floor(Math.random() * list.length)];
 }

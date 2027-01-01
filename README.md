@@ -6,6 +6,20 @@ Rendering uses [Three.js](https://threejs.org/). The **physics engine is written
 
 **Play it:** https://nornorhub.github.io/physics-sandbox/
 
+Version 1.0 was tested in Chrome and Edge on a computer. It should also work in Firefox and Safari, but that hasn't been checked yet ([#73](https://github.com/nornorhub/physics-sandbox/issues/73)).
+
+## How to play
+
+| | Mouse | Touch |
+|---|---|---|
+| Grab and throw | Drag an object | Drag an object |
+| Select, then Delete | Click an object | Tap an object |
+| Turn the camera | Drag the floor or sky | Drag the floor or sky |
+| Move the camera | Drag with the right button | Drag with two fingers |
+| Zoom | Scroll | Pinch |
+
+**Scenes** has a tower, dominoes and a ball pit. **Settings** changes gravity, bounciness, friction and speed.
+
 ## Project documents
 
 This project follows the software development lifecycle, one phase at a time:
@@ -15,7 +29,7 @@ This project follows the software development lifecycle, one phase at a time:
 | Requirements | [docs/requirements.md](docs/requirements.md) | ✅ Approved |
 | Design | [docs/design.md](docs/design.md) | ✅ Approved |
 | Planning | [docs/plan.md](docs/plan.md) | ✅ Approved |
-| Implementation | GitHub Issues and Milestones | In progress |
+| Implementation | GitHub Issues and Milestones, [CHANGELOG.md](CHANGELOG.md) | ✅ Version 1.0.0 |
 
 ## Performance
 

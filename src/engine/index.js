@@ -2,7 +2,8 @@
 //
 // This is the only file other layers may import from the engine (design §1).
 // The engine must never import Three.js, the DOM, or anything outside src/engine/.
-//
-// Exports are added from milestone M1 onwards (Vec3, RigidBody, World, ...).
 
-export {};
+export { Vec3 } from './math/vec3.js';
+export { Quat } from './math/quat.js';
+export { Mat3 } from './math/mat3.js';
+export { AABB } from './math/aabb.js';

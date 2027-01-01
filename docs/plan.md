@@ -246,3 +246,4 @@ A **milestone** is done when all its tasks are done, its acceptance criteria pas
 | 2 | Who writes the code? | **B:** Claude writes the code; the developer reviews it and asks questions |
 | 3 | Task tracking | **GitHub Issues + GitHub Milestones** (one issue per task, one GitHub milestone per M0–M7). This file stays the overview; GitHub tracks progress. |
 | 4 | Git workflow | **One branch + pull request per task.** Branch names look like `m1/vec3-math`. Each PR links its issue (`Closes #N`), and CI runs lint, tests and build on it. Only the developer merges; Claude never merges its own PRs. Exception: the initial M0 setup commit goes straight to `main`. |
+| 5 | Who reviews and merges from M1? (2026-12-31, updates 2 and 4) | The developer asked to step out of the loop. A review agent checks every PR, Claude fixes what it finds and merges once CI passes, through to v1.0. Small related tasks may share one PR. |

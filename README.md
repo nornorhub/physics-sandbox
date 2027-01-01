@@ -37,6 +37,7 @@ Measured on 2026-12-31 in Chrome 159, on a desktop PC with a GeForce RTX 5060.
 |---|---|---|
 | 200 objects falling into a pile, 1920×1080 | 60 FPS | 60 FPS |
 | 50 objects, phone-sized screen, processor slowed down 6 times | 30 FPS | 60 FPS |
+| First picture on a simulated slow 4G connection, processor slowed down 4 times | 3 s | 2.5 s |
 
 The second row imitates a phone's processor, but not its graphics chip, so it's no replacement for a test on a real phone.
 

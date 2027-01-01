@@ -59,6 +59,17 @@ describe('sleeping', () => {
     expect(boxes[2].position.y).toBeCloseTo(1.5, 1);
   });
 
+  test('a body falls when what it slept on is moved away by hand', () => {
+    const world = worldWithFloor();
+    const boxes = tower(world, 0, 2);
+    run(world, 4);
+    boxes[0].position.x = 5;
+    boxes[0].updateDerived();
+    boxes[0].wake();
+    run(world, 3);
+    expect(boxes[1].position.y).toBeCloseTo(0.5, 1);
+  });
+
   test('a held body never sleeps, and grabbing or pushing wakes it', () => {
     const world = worldWithFloor();
     const ball = addBall(world, [0, 0.5, 0]);

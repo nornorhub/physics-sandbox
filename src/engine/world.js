@@ -82,7 +82,10 @@ export class World {
     this.contacts = this.contacts.filter((c) => c.bodyA !== body && c.bodyB !== body);
   }
 
-  /** Wakes everything up. Call this after changing gravity, friction or other settings. */
+  /**
+   * Wakes everything up. Call this after changing gravity, friction or other settings, or
+   * after moving a static body.
+   */
   wakeAll() {
     for (const body of this.bodies) body.wake();
   }
@@ -202,6 +205,11 @@ export class World {
       if (wasChecked || isIdle) {
         if (contact.pointCount > 0) this.contacts.push(contact);
       } else {
+        if (contact.pointCount > 0) {
+          // They were touching until now, so one may have been resting on the other.
+          contact.bodyA.wake();
+          contact.bodyB.wake();
+        }
         this.#contactsByPair.delete(contact.key);
         this.#pool.push(contact);
       }

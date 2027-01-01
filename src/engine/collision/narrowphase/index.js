@@ -1,10 +1,12 @@
 import { collidePlaneSphere } from './plane-sphere.js';
+import { collideSphereSphere } from './sphere-sphere.js';
 
 /** Shapes in a pair are always given in this order, so each pair needs only one function. */
 const ORDER = { plane: 0, sphere: 1 };
 
 const COLLIDERS = {
   plane: { sphere: collidePlaneSphere },
+  sphere: { sphere: collideSphereSphere },
 };
 
 /** True if `a` must come before `b` in a contact. */

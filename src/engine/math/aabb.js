@@ -17,6 +17,13 @@ export class AABB {
     return this;
   }
 
+  /** Makes the box bigger on every side. @param {number} margin */
+  expand(margin) {
+    this.min.set(this.min.x - margin, this.min.y - margin, this.min.z - margin);
+    this.max.set(this.max.x + margin, this.max.y + margin, this.max.z + margin);
+    return this;
+  }
+
   /** True if the boxes overlap or touch. @param {AABB} other */
   overlaps(other) {
     return (

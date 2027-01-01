@@ -7,14 +7,17 @@ export const FIXED_DT = 1 / 60;
  */
 const MAX_STEPS_PER_FRAME = 4;
 
+/** Makes the next frame show the result of the latest step, without starting a new one. */
+const ALMOST_ONE_STEP = FIXED_DT * 0.999999;
+
 /**
  * Turns uneven screen frames into even physics steps (design §6).
  */
 export class Loop {
-  paused = false;
   /** 1 is normal speed, and 0.5 is half speed. */
   timeScale = 1;
 
+  #paused = false;
   /** Time that has passed but hasn't been simulated yet. */
   #accumulator = 0;
   #step;
@@ -31,6 +34,16 @@ export class Loop {
     this.#render = render;
   }
 
+  get paused() {
+    return this.#paused;
+  }
+
+  set paused(paused) {
+    // Show the latest step while paused, so that stepping always moves by exactly one step.
+    if (paused && !this.#paused) this.#accumulator = ALMOST_ONE_STEP;
+    this.#paused = paused;
+  }
+
   start() {
     let last = performance.now();
     const frame = (now) => {
@@ -45,7 +58,7 @@ export class Loop {
 
   /** Runs one screen frame. @param {number} frameTime Seconds since the last frame. */
   advance(frameTime) {
-    if (!this.paused) {
+    if (!this.#paused) {
       this.#accumulator += frameTime * this.timeScale;
       for (let i = 0; i < MAX_STEPS_PER_FRAME && this.#accumulator >= FIXED_DT; i++) {
         this.#step(FIXED_DT);
@@ -60,7 +73,6 @@ export class Loop {
   /** Moves the physics forward by one step, for use while paused. */
   stepOnce() {
     this.#step(FIXED_DT);
-    // Just under a full step, so the next frame shows the result of this step.
-    this.#accumulator = FIXED_DT * 0.999999;
+    this.#accumulator = ALMOST_ONE_STEP;
   }
 }

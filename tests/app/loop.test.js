@@ -57,9 +57,11 @@ describe('Loop', () => {
 
   test('while paused, time only moves with stepOnce', () => {
     const { loop, log } = createLoop();
+    loop.advance(FIXED_DT / 2);
     loop.paused = true;
     loop.advance(1);
     expect(log.steps).toBe(0);
+    expect(log.alpha).toBeCloseTo(1); // pausing shows the latest step
     loop.stepOnce();
     loop.advance(1);
     expect(log.steps).toBe(1);

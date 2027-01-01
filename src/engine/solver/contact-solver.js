@@ -146,7 +146,10 @@ function solveFriction([t1, t2], limit, bodyA, bodyB) {
  * because they and the ground give way a little.
  */
 function solveRolling({ bodyA, bodyB, points, pointCount, rollingImpulse }) {
-  const resistance = Math.max(bodyA.shape.rollingResistance, bodyB.shape.rollingResistance);
+  const a = bodyA.shape.rollingResistance;
+  const b = bodyB.shape.rollingResistance;
+  // Use the smaller ball's value. Otherwise small balls would stick to big ones.
+  const resistance = a && b ? Math.min(a, b) : a || b;
   if (resistance === 0) return;
 
   let pressure = 0;

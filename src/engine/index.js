@@ -9,5 +9,6 @@ export { Mat3 } from './math/mat3.js';
 export { AABB } from './math/aabb.js';
 export { Sphere } from './shapes/sphere.js';
 export { Plane } from './shapes/plane.js';
+export { Box } from './shapes/box.js';
 export { RigidBody } from './body.js';
 export { World } from './world.js';

@@ -1,4 +1,4 @@
-import { Plane, RigidBody, Sphere, Vec3, World } from '../../src/engine/index.js';
+import { Box, Plane, RigidBody, Sphere, Vec3, World } from '../../src/engine/index.js';
 
 export const DT = 1 / 60;
 
@@ -16,6 +16,12 @@ export function addBall(world, [x, y, z], options) {
   return world.addBody(
     new RigidBody({ shape: new Sphere(0.5), position: new Vec3(x, y, z), ...options }),
   );
+}
+
+/** Adds a cube with sides of 1 metre. */
+export function addBox(world, [x, y, z], options) {
+  const shape = new Box(new Vec3(0.5, 0.5, 0.5));
+  return world.addBody(new RigidBody({ shape, position: new Vec3(x, y, z), ...options }));
 }
 
 export function run(world, seconds, onStep = () => {}) {

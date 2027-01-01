@@ -165,7 +165,7 @@ ContactPoint
 
 ### World (the engine's public API)
 ```js
-const world = new World({ gravity, solverIterations });
+const world = new World({ gravity, iterations });
 world.addBody(body);
 world.removeBody(body);
 world.step(dt);                 // advance by one fixed timestep

@@ -79,6 +79,11 @@ body {
   }
 }
 
+.toolbar button[aria-pressed='true'] {
+  background: #d5e6f5;
+  color: #1a5f9e;
+}
+
 .toolbar button:focus-visible {
   outline: 2px solid #3a86c8;
 }
@@ -99,9 +104,10 @@ body {
 }
 
 /* Phones held upright: two even rows, instead of one odd button on the second row. */
-@media (max-width: 430px) {
+@media (max-width: 500px) {
   .toolbar {
     display: grid;
-    grid-template-columns: repeat(3, 72px);
+    grid-template-columns: repeat(4, 1fr);
+    width: min(100% - 24px, 340px);
   }
 }

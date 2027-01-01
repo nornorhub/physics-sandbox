@@ -35,6 +35,8 @@ export class PointerInput {
     window.addEventListener('pointerup', this.#onUp);
     window.addEventListener('pointercancel', this.#onUp);
     window.addEventListener('blur', this.#onBlur);
+    // The camera controls do this too, but not while an object is held.
+    canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   }
 
   #onDown = (event) => {
@@ -42,8 +44,8 @@ export class PointerInput {
     this.#down.add(event.pointerId);
     this.#possibleTap = null;
 
-    // A second finger belongs to the camera, and so do the other mouse buttons. The camera
-    // also uses the left button together with these keys, for panning.
+    // Only the first finger can grab. Other mouse buttons belong to the camera, and so does
+    // the left button together with these keys, for panning.
     const modified = event.ctrlKey || event.metaKey || event.shiftKey;
     if (this.#down.size > 1 || event.button !== 0 || modified) return;
 
